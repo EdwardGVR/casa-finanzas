@@ -15,6 +15,7 @@ import { FormSelect } from "@/components/ui/form-select";
 import { CategoryIcon } from "@/features/catalogs/components/category-icon";
 import { PurchaseItemsFields } from "./purchase-items-fields";
 import { readPurchaseItems } from "../purchase-items";
+import { captureDefaults } from "@/features/captures/defaults";
 import { methodForAccount } from "@/features/catalogs/payment-defaults";
 
 type Options = {
@@ -94,10 +95,11 @@ export function TransactionForm({
   const [staged, setStaged] = useState(false);
   const [person, setPerson] = useState("");
   const amountRef = useRef<HTMLInputElement>(null);
+  const defaults = captureDefaults(capture?.kind, initialAccountId, capture?.otherId);
   const [type, setType] = useState<"income" | "expense" | "transfer">(
     transaction?.type === "income" || transaction?.type === "transfer"
       ? transaction.type
-      : capture && capture.kind!=="purchase" ? "transfer" : "expense",
+      : defaults.type,
   );
   const [balances, setBalances] = useState<Record<string, number>>();
   const [balancesError, setBalancesError] = useState(false);
@@ -120,10 +122,10 @@ export function TransactionForm({
     };
   }, [transferring]);
   const [accountId, setAccountId] = useState(
-    transaction?.account_id ?? (capture?.kind==="incoming"?capture.otherId:initialAccountId) ?? "",
+    transaction?.account_id ?? defaults.accountId,
   );
   const [destinationId, setDestinationId] = useState(
-    transaction?.destination_account_id ?? (capture?.kind==="incoming"?initialAccountId:capture?.otherId) ?? "",
+    transaction?.destination_account_id ?? defaults.destinationId,
   );
   const [categoryId, setCategoryId] = useState(
     transaction?.category_id ??
@@ -276,7 +278,15 @@ export function TransactionForm({
             name="type"
             value={type}
             onValueChange={(value) => {
-              if(capture?.kind==="incoming"&&type==="transfer"&&value==="income"){setAccountId(destinationId);setDestinationId("");}
+              if (capture?.kind === "incoming") {
+                if (type !== "transfer" && value === "transfer") {
+                  setDestinationId(accountId);
+                  setAccountId(capture.otherId !== accountId ? capture.otherId ?? "" : "");
+                } else if (type === "transfer" && value !== "transfer") {
+                  setAccountId(destinationId);
+                  setDestinationId("");
+                }
+              }
               setType(value as typeof type);
               setAsLoan(false);
               setSplit(false);

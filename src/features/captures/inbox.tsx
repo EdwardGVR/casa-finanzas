@@ -329,7 +329,11 @@ export function CaptureInbox({
                     {r.merchant}
                   </strong>
                   <span className="text-muted-foreground text-xs">
-                    {r.pair ? "Salida y recepción · " : ""}
+                    {r.pair
+                      ? "Salida y recepción · "
+                      : r.kind === "incoming"
+                        ? "Ingreso sugerido · "
+                        : ""}
                     {label(r)}
                   </span>
                   {r.shared_card && (
@@ -513,7 +517,11 @@ export function CaptureInbox({
                   )}
                   {current.kind === "purchase"
                     ? "Revisa el comercio y edita la descripción para darle un título."
-                    : "Usa Transferencia entre cuentas propias. Para terceros elige Ingreso o Gasto."}
+                    : current.kind === "incoming"
+                      ? "Ingreso sugerido. Si moviste dinero entre tus propias cuentas, cambia el tipo a Transferencia."
+                      : current.pair
+                        ? "Confirma las cuentas de origen y destino."
+                        : "Si pagaste a un tercero, cambia el tipo a Gasto."}
                 </div>
                 <button
                   className={button}

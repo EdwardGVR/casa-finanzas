@@ -67,6 +67,23 @@ export function categoryFor(
 }
 
 import type { Capture } from "./parse";
+// Matched pairs are always represented by their outgoing row.
+export function captureDefaults(
+  kind: Draft["kind"] | undefined,
+  accountId?: string,
+  peerId?: string,
+) {
+  return {
+    type:
+      kind === "incoming"
+        ? "income"
+        : kind === "outgoing"
+          ? "transfer"
+          : "expense",
+    accountId: accountId ?? "",
+    destinationId: kind === "outgoing" ? (peerId ?? "") : "",
+  } as const;
+}
 export function pairTransfers(rows: Capture[]) {
   const time = (r: Capture) => Date.parse(r.occurred + "T" + r.clock + "Z");
   const pairs = new Map<string, Capture[]>();
@@ -100,7 +117,18 @@ export function pairTransfers(rows: Capture[]) {
     const to =
       row.kind === "incoming" ? row.bank : (pair?.bank ?? row.peer_bank);
     return [
-      { ...row, pair, merchant: from && to ? from + " → " + to : row.merchant },
+      {
+        ...row,
+        pair,
+        merchant:
+          row.kind === "incoming"
+            ? from
+              ? "Abono recibido de " + from
+              : "Abono recibido"
+            : from && to
+              ? from + " → " + to
+              : row.merchant,
+      },
     ];
   });
 }

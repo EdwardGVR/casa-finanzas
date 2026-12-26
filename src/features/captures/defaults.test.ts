@@ -1,5 +1,10 @@
 import { expect, it } from "vitest";
-import { categoryFor, resolveAccount } from "./defaults";
+import {
+  categoryFor,
+  resolveAccount,
+  pairTransfers,
+  captureDefaults,
+} from "./defaults";
 import { accountSchema } from "../accounts/schemas";
 const card = {
   id: "main",
@@ -70,4 +75,42 @@ it("accepts leading zeroes but rejects repeated and full numbers", () => {
     expect(
       accountSchema.safeParse({ ...input, extension_last_four }).success,
     ).toBe(false);
+});
+
+it("treats incoming Transfer365 as income even if the sender bank is in the wallet", () => {
+  const credit = {
+    ...draft,
+    id: "deposit",
+    kind: "incoming" as const,
+    last4: null,
+    bank: "Cuscatlán",
+    peer_bank: "Banco Agrícola",
+    cents: 2832,
+  };
+  const [row] = pairTransfers([credit]);
+  expect(row.merchant).toBe("Abono recibido de Banco Agrícola");
+  expect(captureDefaults(row.kind, "cus", "ba")).toEqual({
+    type: "income",
+    accountId: "cus",
+    destinationId: "",
+  });
+  const debit = {
+    ...credit,
+    id: "debit",
+    kind: "outgoing" as const,
+    bank: "Banco Agrícola",
+    peer_bank: "Cuscatlán",
+  };
+  const grouped = pairTransfers([credit, debit]);
+  expect(grouped).toHaveLength(1);
+  expect(captureDefaults(grouped[0].kind, "ba", "cus")).toEqual({
+    type: "transfer",
+    accountId: "ba",
+    destinationId: "cus",
+  });
+  expect(captureDefaults("purchase", "card")).toEqual({
+    type: "expense",
+    accountId: "card",
+    destinationId: "",
+  });
 });
