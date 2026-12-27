@@ -6,6 +6,10 @@ export default {
     "Planeen juntos los días, el menú, las compras y el presupuesto de un viaje, y comparen lo estimado con lo que realmente gastan.",
   sections: [
     {
+      title: "Preparar la salida",
+      text: "En **Pendientes**, añade lo que hace falta con una nota opcional. Elige un grupo o crea uno por lugar o persona. Marca cada cosa al guardarla. El avance se comparte entre quienes tienen acceso al viaje. **Quitar los completados** limpia la lista. Si hay una lista original, restaurarla elimina los añadidos y reinicia las marcas.",
+    },
+    {
       title: "Crear un viaje",
       steps: [
         "Abre **Proyectos y viajes** y toca **Nuevo viaje**.",

@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { createClient } from "@/lib/supabase/client";
 import type { TripSnapshot } from "../schemas";
+import { TripChecklist } from "./trip-checklist";
 import { TripOverview } from "./trip-overview";
 import { TripDays } from "./trip-days";
 import { TripBudget } from "./trip-budget";
@@ -39,23 +40,25 @@ export function TripWorkspace({
   return (
     <Tabs
       defaultValue={
-        tab && ["overview", "days", "budget", "shopping"].includes(tab)
+        tab &&
+        ["overview", "days", "budget", "shopping", "checklist"].includes(tab)
           ? tab
           : "overview"
       }
       className="min-w-0"
     >
-      <TabsList className="grid w-full grid-cols-2 gap-1 group-data-horizontal/tabs:h-auto sm:grid-cols-4">
+      <TabsList className="grid w-full grid-cols-2 gap-1 group-data-horizontal/tabs:h-auto sm:grid-cols-5">
         {[
           ["overview", "Resumen"],
           ["days", "Por día"],
           ["budget", "Presupuesto"],
           ["shopping", "Compras"],
+          ["checklist", "Pendientes"],
         ].map(([value, label]) => (
           <TabsTrigger
             key={value}
             value={value}
-            className="h-auto min-w-0 py-2.5 text-sm"
+            className="h-auto min-w-0 py-2.5 text-sm last:col-span-2 sm:last:col-span-1"
           >
             {label}
           </TabsTrigger>
@@ -72,6 +75,9 @@ export function TripWorkspace({
       </TabsContent>
       <TabsContent value="shopping" className="mt-5">
         <TripShopping snapshot={snapshot} availableLists={availableLists} />
+      </TabsContent>
+      <TabsContent value="checklist" className="mt-5">
+        <TripChecklist snapshot={snapshot} />
       </TabsContent>
     </Tabs>
   );

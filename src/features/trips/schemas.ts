@@ -116,6 +116,19 @@ const project = audit.extend({
 export const tripSnapshotSchema = z.object({
   project,
   detail: audit.extend({
+    checklist: z
+      .array(
+        z.object({
+          id: uuid,
+          label: z.string(),
+          section: z.string(),
+          note: z.string(),
+          done: z.boolean(),
+          removed: z.boolean().optional(),
+          original: z.boolean().optional(),
+        }),
+      )
+      .optional(),
     project_id: uuid,
     destination: z.string(),
     participants: z.string(),

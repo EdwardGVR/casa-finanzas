@@ -2307,6 +2307,7 @@ export type Database = {
       };
       trip_details: {
         Row: {
+          checklist: Json;
           created_at: string;
           created_by: string;
           destination: string;
@@ -2317,6 +2318,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          checklist?: Json;
           created_at?: string;
           created_by: string;
           destination?: string;
@@ -2327,6 +2329,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          checklist?: Json;
           created_at?: string;
           created_by?: string;
           destination?: string;
@@ -2834,6 +2837,18 @@ export type Database = {
       };
       travel_transaction_source: {
         Args: { p_transaction_id: string };
+        Returns: Json;
+      };
+      trip_check: {
+        Args: {
+          p_project: string;
+          op: string;
+          item?: string;
+          label?: string;
+          section?: string;
+          note?: string;
+          checked?: boolean;
+        };
         Returns: Json;
       };
       trip_snapshot: { Args: { p_project_id: string }; Returns: Json };
