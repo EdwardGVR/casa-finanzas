@@ -24,6 +24,23 @@ tx:=public.resolve_capture(cap,jsonb_build_object('type','expense','amount',5.7,
 reset role;perform set_config('request.jwt.claim.sub',v::text,true); set local role authenticated;
 if not exists(select from public.bank_captures where id=cap and transaction_id=tx and reviewed_by=u and state='confirmed') then raise exception 'wrong reviewer';end if;
 begin perform public.resolve_capture(cap);raise exception 'double'; exception when others then if sqlerrm not like 'Esta captura%' then raise;end if;end;
+reset role;
+set local role service_role;
+insert into public.bank_captures(owner_id,household_id,source,bank,kind,merchant,cents,last4,occurred,clock,fingerprint)
+values(u,h,'gmail','Banco Agrícola','purchase','MARKET CENTRO 8 SAN SALVADOR SV',712,'0199',current_date,'13:10:01','late-mail') returning id into cap;
+reset role;set local role authenticated;
+tx:=public.resolve_capture(cap,jsonb_build_object('type','expense','amount',7.12,'date',current_date,'account_id',a,'category_id',cat,'description','QA late'));
+reset role;set local role service_role;
+insert into public.bank_captures(owner_id,household_id,source,bank,kind,merchant,cents,last4,occurred,clock,fingerprint)
+values(v,h,'wallet','Google Wallet','purchase','MARKET CENTRO 8A E',712,'0199',current_date,'14:53:00','late-wallet'),
+(v,h,'wallet','Google Wallet','purchase','MARKET CENTRO 9',712,'0199',current_date,'14:54:00','other-wallet');
+if not exists(select from public.bank_captures where id=cap and transaction_id=tx and evidence ? 'wallet')
+ or exists(select from public.bank_captures where fingerprint='late-wallet')
+ or not exists(select from public.bank_captures where fingerprint='other-wallet' and state='pending')
+then raise exception 'late wallet reconciliation';end if;
+reset role;set local role authenticated;
+if not exists(select from public.capture_existing() where movement=tx) then raise exception 'missing manual link';end if;
+select id into cap from public.bank_captures where fingerprint='hhw' and household_id=h;
 reset role;set local role service_role;
 insert into public.bank_captures(owner_id,household_id,source,bank,kind,merchant,cents,last4,occurred,clock,fingerprint)
 values(u,h,'sms','Banco Agrícola','purchase','PRONTO SAN MARCOS',570,'0199',current_date,'04:10:01','hhs');
