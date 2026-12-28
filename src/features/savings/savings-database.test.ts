@@ -1336,3 +1336,96 @@ describe("raites", () => {
     ).rejects.toThrow("Elige la cuenta donde te pagaron");
   });
 });
+
+describe("reserva de compras en la cuenta de fondeo", () => {
+  const card = "00000000-0000-4000-8000-000000000051",
+    fund = "00000000-0000-4000-8000-000000000052",
+    salary = "00000000-0000-4000-8000-000000000053";
+  const balance = async (account: string) =>
+    Number((await db.query<{ b: string }>("select balance::text b from account_balances() where account_id=$1", [account])).rows[0].b);
+  const reservedOn = async (track: string) =>
+    Number((await db.query<{ r: string }>("select coalesce(sum(amount),0)::text r from card_purchase_funding where track_id=$1", [track])).rows[0].r);
+
+  it("reserva con transferencia o contra el saldo libre, no se pasa del monto y conserva la transferencia al liberar", async () => {
+    await db.exec(`
+      insert into accounts(id,household_id,created_by,name,type,opening_balance,credit_limit,statement_closing_day,payment_due_day)
+        values ('${card}','${home}','${user}','Oro','credit_card',0,2000,6,28);
+      insert into accounts(id,household_id,created_by,name,type,opening_balance)
+        values ('${fund}','${home}','${user}','Fondo tarjetas','savings',0),
+               ('${salary}','${home}','${user}','Sueldo','checking',1000);
+    `);
+    await expect(db.query("select set_card_funding_account($1,$2)", [card, card])).rejects.toThrow(
+      "Elige una cuenta propia que no sea tarjeta",
+    );
+    await db.query("select set_card_funding_account($1,$2)", [card, fund]);
+    expect((await db.query<{ a: string }>("select card_funding_account($1) a", [card])).rows[0].a).toBe(fund);
+
+    const cat = (await db.query<{ id: string }>("select id from categories where household_id=$1 and type='expense' limit 1", [home])).rows[0].id;
+    const tx = (
+      await db.query<{ id: string }>(
+        `insert into transactions(household_id,created_by,type,amount,date,account_id,category_id,description)
+         values ($1,$2,'expense',100,'2026-12-01',$3,$4,'Súper') returning id`,
+        [home, user, card, cat],
+      )
+    ).rows[0].id;
+    const track = (await db.query<{ id: string }>("select track_card_purchase($1) id", [tx])).rows[0].id;
+
+    const first = "00000000-0000-4000-8000-000000000061";
+    const transfer = (
+      await db.query<{ t: string }>("select reserve_card_purchase($1,$2,60,'2026-12-02',$3,true,null,'Quincena') t", [first, track, salary])
+    ).rows[0].t;
+    await db.query("select reserve_card_purchase($1,$2,60,'2026-12-02',$3,true,null,'Quincena')", [first, track, salary]); // doble toque
+    expect(await reservedOn(track)).toBe(60);
+    expect(await balance(fund)).toBeCloseTo(60);
+    expect(await balance(salary)).toBeCloseTo(940);
+    expect(
+      (await db.query<{ d: string; n: string }>("select destination_account_id d, description n from transactions where id=$1", [transfer])).rows[0],
+    ).toEqual({ d: fund, n: "Reserva · Súper" });
+    // Reservar marca la compra como staged para que aparezca en sus avisos.
+    expect((await db.query<{ s: boolean }>("select staged s from card_purchase_tracks where id=$1", [track])).rows[0].s).toBe(true);
+
+    await expect(
+      db.query("select reserve_card_purchase($1,$2,50,'2026-12-03',$3,true,null,null)", ["00000000-0000-4000-8000-000000000062", track, salary]),
+    ).rejects.toThrow("La reserva supera lo que falta de esta compra");
+    // Lo ya reservado ocupa el saldo del fondo, así que no se puede reservar dos veces el mismo dinero.
+    await expect(
+      db.query("select reserve_card_purchase($1,$2,40,'2026-12-03',null,false,null,null)", ["00000000-0000-4000-8000-000000000063", track]),
+    ).rejects.toThrow("La cuenta de reserva no tiene saldo libre suficiente");
+
+    await db.query(
+      `insert into transactions(household_id,created_by,type,amount,date,account_id,destination_account_id,description)
+       values ($1,$2,'transfer',40,'2026-12-03',$3,$4,'Envío del mes')`,
+      [home, user, salary, fund],
+    );
+    await db.query("select reserve_card_purchase($1,$2,40,'2026-12-04',null,false,null,null)", ["00000000-0000-4000-8000-000000000064", track]);
+    expect(await reservedOn(track)).toBe(100);
+    expect(await balance(fund)).toBeCloseTo(100);
+
+    const cut = (await db.query<{ total: string; reserved: string; remaining: string }>(
+      "select total::text total, reserved::text reserved, remaining::text remaining from card_statement_funding($1,'2026-12-06')",
+      [card],
+    )).rows[0];
+    expect({ total: Number(cut.total), reserved: Number(cut.reserved), remaining: Number(cut.remaining) }).toEqual({
+      total: 100,
+      reserved: 100,
+      remaining: 0,
+    });
+
+    await db.query("select release_card_purchase_funding($1)", [first]);
+    expect(await reservedOn(track)).toBe(40);
+    // El dinero sí se movió: la transferencia se conserva y el fondo mantiene su saldo.
+    expect((await db.query<{ n: number }>("select count(*)::int n from transactions where id=$1", [transfer])).rows[0].n).toBe(1);
+    expect(await balance(fund)).toBeCloseTo(100);
+  });
+
+  it("al saldarse el corte la reserva deja de ocupar saldo del fondo", async () => {
+    expect(Number((await db.query<{ v: string }>("select funding_live_total($1)::text v", [fund])).rows[0].v)).toBe(40);
+    await db.query(
+      `insert into card_statements(id,household_id,created_by,card_id,starts_on,closes_on,due_on,app_total,bank_cash_due)
+       values ('00000000-0000-4000-8000-000000000065',$1,$2,$3,'2026-11-07','2026-12-06','2026-12-28',100,0)`,
+      [home, user, card],
+    );
+    expect(Number((await db.query<{ v: string }>("select funding_live_total($1)::text v", [fund])).rows[0].v)).toBe(0);
+    expect(Number((await db.query<{ v: string }>("select funding_account_available($1,'2026-12-28')::text v", [fund])).rows[0].v)).toBe(100);
+  });
+});
