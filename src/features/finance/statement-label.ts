@@ -67,3 +67,16 @@ export function statementLabel(
     ? `${startMonth} – ${closeMonth} ${short(closeYear)}`
     : `${startMonth} ${short(startYear)} – ${closeMonth} ${short(closeYear)}`;
 }
+
+/** Corte que contiene esa fecha: el primer cierre que cae en ella o después. */
+export function statementCloseFor(date: string, closingDay: number) {
+  const value = parse(date);
+  if (!value || !Number.isInteger(closingDay) || closingDay < 1 || closingDay > 31) return null;
+  const at = (year: number, month: number) => {
+    const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(year, month, Math.min(closingDay, lastDay)));
+  };
+  let close = at(value.getUTCFullYear(), value.getUTCMonth());
+  if (close < value) close = at(value.getUTCFullYear(), value.getUTCMonth() + 1);
+  return close.toISOString().slice(0, 10);
+}

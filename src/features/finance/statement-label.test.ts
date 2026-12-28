@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { statementLabel, statementStart } from "./statement-label";
+import { statementCloseFor, statementLabel, statementStart } from "./statement-label";
 
 describe("inicio del período de un corte", () => {
   it("empieza el día después del corte anterior", () => {
@@ -37,5 +37,21 @@ describe("etiqueta de un corte", () => {
 
   it("devuelve la fecha tal cual si no es válida", () => {
     expect(statementLabel("2026-13-40", 6)).toBe("2026-13-40");
+  });
+});
+
+describe("corte al que pertenece una fecha", () => {
+  it("usa el cierre del propio mes cuando la compra cae antes", () => {
+    expect(statementCloseFor("2026-12-02", 6)).toBe("2026-12-06");
+    expect(statementCloseFor("2026-12-06", 6)).toBe("2026-12-06");
+  });
+
+  it("pasa al mes siguiente cuando la compra cae después del cierre", () => {
+    expect(statementCloseFor("2026-12-07", 6)).toBe("2027-01-06");
+    expect(statementCloseFor("2026-12-31", 6)).toBe("2027-01-06");
+  });
+
+  it("ajusta el día al último del mes cuando no existe", () => {
+    expect(statementCloseFor("2026-02-15", 31)).toBe("2026-02-28");
   });
 });
