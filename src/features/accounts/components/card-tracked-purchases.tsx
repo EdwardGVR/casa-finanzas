@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { useConfirmedAction } from "@/components/ui/use-confirmed-action";
 
 
@@ -9,6 +10,8 @@ import { payTrackedPurchase, trackPurchase, untrackPurchase } from "../card-acti
 import { StagedPurchaseControls } from "./staged-purchase-controls";
 import { PurchaseFundingControls } from "./purchase-funding-controls";
 import { fundingRemaining, fundingState, groupByStatement } from "../funding";
+import { statementLabel } from "@/features/finance/statement-label";
+import { useStatementLabelFormat } from "@/lib/theme/use-statement-label";
 import type { CardPaymentSummary, PurchaseOption, TrackedPurchase } from "../queries";
 
 const field = "border-input bg-background h-10 w-full rounded-lg border px-3 text-sm";
@@ -110,8 +113,10 @@ export function CardTrackedPurchases({
   canTransact,
   fundingAccount,
   fundingAvailable,
+  closingDay,
 }: {
   cardId: string;
+  closingDay: number;
   tracked: TrackedPurchase[];
   trackable: PurchaseOption[];
   paymentAccounts: { id: string; name: string; type?: string }[];
@@ -123,6 +128,8 @@ export function CardTrackedPurchases({
   canTransact: boolean;
 }) {
   const [state, action, pending] = useConfirmedAction(trackPurchase, undefined);
+  const { format } = useStatementLabelFormat();
+  const [cut, setCut] = useState<string | null>(null);
   const open = tracked.filter((t) => t.paid < t.amount);
   const done = tracked.filter((t) => t.paid >= t.amount);
   // El corte muestra todos sus cargos: los que sigues y los que no.
@@ -130,6 +137,10 @@ export function CardTrackedPurchases({
     ...[...open, ...done].map((t) => ({ amount: t.amount, funded: t.funded, due: t.due, track: t, loose: null })),
     ...trackable.map((p) => ({ amount: p.amount, funded: 0, due: p.due, track: null, loose: p })),
   ];
+  const groups = groupByStatement(rows);
+  // Se ve un corte a la vez; por defecto el más reciente.
+  const current = groups.find((group) => group.close === cut) ?? groups[0];
+  const label = (close: string) => statementLabel(close, closingDay, format);
   return (
     <section className="space-y-5">
       <div>
@@ -171,12 +182,31 @@ export function CardTrackedPurchases({
         </p>
       )}
 
-      {groupByStatement(rows).map((group) => (
+      {groups.length > 1 && (
+        <label className="grid gap-1 text-sm sm:max-w-xs">
+          Corte
+          <select
+            className={field}
+            value={current?.close ?? ""}
+            onChange={(event) => setCut(event.target.value)}
+          >
+            {groups.map((group) => (
+              <option key={group.close} value={group.close}>
+                {label(group.close)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {[current].filter((group) => group !== undefined).map((group) => (
         <section key={group.close} className="space-y-3">
           <header className="bg-muted/40 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-xl px-4 py-3">
             <div className="text-sm">
-              <p className="font-semibold">Corte {group.close}</p>
-              <p className="text-muted-foreground text-xs">Pago {group.due}</p>
+              <p className="font-semibold">{label(group.close)}</p>
+              <p className="text-muted-foreground text-xs">
+                Corte {group.close} · Pago {group.due}
+              </p>
             </div>
             <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm tabular-nums">
               {[

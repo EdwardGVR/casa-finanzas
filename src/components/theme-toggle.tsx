@@ -9,6 +9,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ACCENTS, type AccentId } from "@/lib/theme/accents";
 import { toCss } from "@/lib/theme/color";
 import { useAccent } from "@/lib/theme/use-accent";
+import { useStatementLabelFormat } from "@/lib/theme/use-statement-label";
 import { cn } from "@/lib/utils";
 
 const GROUPS = [
@@ -20,6 +21,7 @@ const GROUPS = [
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
   const { accent, setAccent } = useAccent();
+  const { format, setFormat } = useStatementLabelFormat();
 
   async function choose(id: AccentId) {
     const error = await setAccent(id);
@@ -30,7 +32,7 @@ export function ThemeToggle() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Apariencia: tema y color de acento">
+        <Button variant="ghost" size="icon" aria-label="Apariencia: tema, color de acento y formato de cortes">
           <Palette className="size-4" />
         </Button>
       </PopoverTrigger>
@@ -52,6 +54,23 @@ export function ThemeToggle() {
           </ToggleGroupItem>
           <ToggleGroupItem value="system" className="flex-1 gap-1.5">
             <Monitor className="size-3.5" aria-hidden /> Auto
+          </ToggleGroupItem>
+        </ToggleGroup>
+
+        <p className="mb-2 text-sm font-medium">Cortes de tarjeta</p>
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          value={format}
+          onValueChange={(v) => v && setFormat(v === "long" ? "long" : "compact")}
+          className="mb-4 w-full"
+          aria-label="Formato de las etiquetas de corte"
+        >
+          <ToggleGroupItem value="compact" className="flex-1">
+            Nov – Dic 26
+          </ToggleGroupItem>
+          <ToggleGroupItem value="long" className="flex-1">
+            Noviembre - Diciembre 2026
           </ToggleGroupItem>
         </ToggleGroup>
 

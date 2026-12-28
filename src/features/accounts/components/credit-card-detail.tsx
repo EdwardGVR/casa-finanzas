@@ -617,6 +617,7 @@ export function CreditCardDetail(props: Props) {
           canTransact={canTransact}
           fundingAccount={props.fundingAccount}
           fundingAvailable={props.fundingAvailable}
+          closingDay={account.statement_closing_day ?? 1}
         />
       )}
       {section === "installments" && (
