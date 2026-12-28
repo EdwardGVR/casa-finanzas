@@ -48,7 +48,10 @@ export function statementFunding(purchases: FundedPurchase[]) {
 
 // Las compras del corte van juntas y los cortes, del más reciente al más viejo.
 export function groupByStatement<T extends FundedPurchase>(purchases: T[]) {
-  const groups = new Map<string, { close: string; due: string; purchases: T[] }>();
+  const groups = new Map<
+    string,
+    { close: string; due: string; purchases: T[] }
+  >();
   for (const purchase of purchases) {
     const group = groups.get(purchase.due.close) ?? {
       close: purchase.due.close,
@@ -62,3 +65,20 @@ export function groupByStatement<T extends FundedPurchase>(purchases: T[]) {
     .sort((a, b) => b.close.localeCompare(a.close))
     .map((group) => ({ ...group, totals: statementFunding(group.purchases) }));
 }
+
+// Una fila del corte: la compra que sigues y la que todavía no, se reservan igual.
+export type FundableRow = {
+  transactionId: string;
+  description: string;
+  date: string;
+  amount: number;
+  funded: number;
+  funding: {
+    id: string;
+    amount: number;
+    date: string;
+    accountId: string;
+    transferId: string | null;
+  }[];
+  loan: { lent: number; recovered: number; people: string[] } | null;
+};

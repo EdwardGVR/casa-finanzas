@@ -24,12 +24,20 @@ export type TrackedPurchase = {
   staged: boolean;
   funded: number;
   funding: { id: string; amount: number; date: string; accountId: string; transferId: string | null }[];
+  loan: { lent: number; recovered: number; people: string[] } | null;
   assignedClose: string | null;
   due: { date: string; bank: boolean; close: string; settled: boolean };
   applied: { paymentId: string; amount: number }[];
   plans: Pick<Database["public"]["Tables"]["staged_purchase_plans"]["Row"], "id" | "account_id" | "planned_on" | "amount" | "fixed" | "automatic_transfer_id">[];
 };
-export type PurchaseOption = { id: string; description: string; date: string; amount: number };
+export type PurchaseOption = {
+  id: string;
+  description: string;
+  date: string;
+  amount: number;
+  due: { close: string; date: string };
+  loan: { lent: number; recovered: number; people: string[] } | null;
+};
 export type CardPaymentSummary = {
   id: string;
   date: string;
@@ -441,6 +449,12 @@ export async function getAccount(id: string) {
               .order("funded_on")
           : Promise.resolve({ data: [], error: null }),
       ]);
+      // Compras de esta tarjeta que le prestaste a alguien, con lo ya devuelto.
+      const loans = canAccess(profile.role, permissions, "loans", "view")
+        ? ((await supabase.rpc("card_purchase_loans", { p_card: id })).data as
+            | Record<string, { lent: number; recovered: number; people: string[] }>
+            | null) ?? {}
+        : {};
       if (links.error || purchases.error || planned.error || reserved.error)
         throw new Error("No se pudieron cargar los abonos a compras.");
       tracked = tracks.data.flatMap((t) => {
@@ -466,6 +480,7 @@ export async function getAccount(id: string) {
         const funded = funding.reduce((sum, row) => sum + Math.round(row.amount * 100), 0) / 100;
         return [{ id: t.id, transactionId: tx.id, description: tx.description, date: tx.date,
           amount: Number(tx.amount), paid, staged: t.staged, funded, funding, applied, assignedClose: t.assigned_closes_on,
+          loan: loans[tx.id] ?? null,
           due: { date: exact?.dueOn ?? dates.due, bank: Boolean(exact), close: dates.close, settled: exact?.status === "settled" },
           plans: (planned.data ?? []).filter((plan) => plan.track_id === t.id && !applied.some((payment) => payment.paymentId === plan.id)),
         }];
@@ -474,7 +489,17 @@ export async function getAccount(id: string) {
       const followed = new Set(tracks.data.map((t) => t.transaction_id));
       trackable = (recent.data ?? [])
         .filter((tx) => !followed.has(tx.id))
-        .map((tx) => ({ id: tx.id, description: tx.description, date: tx.date, amount: Number(tx.amount) }));
+        .map((tx) => {
+          const dates = purchaseStatementDates(tx.date, account.statement_closing_day!, account.payment_due_day!, null);
+          return {
+            id: tx.id,
+            description: tx.description,
+            date: tx.date,
+            amount: Number(tx.amount),
+            due: { close: dates.close, date: statements.find((item) => item.closesOn === dates.close)?.dueOn ?? dates.due },
+            loan: loans[tx.id] ?? null,
+          };
+        });
     }
   }
   // Cuenta donde se aparta el dinero de esta tarjeta y lo que queda libre en ella.

@@ -125,6 +125,11 @@ export function CardTrackedPurchases({
   const [state, action, pending] = useConfirmedAction(trackPurchase, undefined);
   const open = tracked.filter((t) => t.paid < t.amount);
   const done = tracked.filter((t) => t.paid >= t.amount);
+  // El corte muestra todos sus cargos: los que sigues y los que no.
+  const rows = [
+    ...[...open, ...done].map((t) => ({ amount: t.amount, funded: t.funded, due: t.due, track: t, loose: null })),
+    ...trackable.map((p) => ({ amount: p.amount, funded: 0, due: p.due, track: null, loose: p })),
+  ];
   return (
     <section className="space-y-5">
       <div>
@@ -166,7 +171,7 @@ export function CardTrackedPurchases({
         </p>
       )}
 
-      {groupByStatement([...open, ...done]).map((group) => (
+      {groupByStatement(rows).map((group) => (
         <section key={group.close} className="space-y-3">
           <header className="bg-muted/40 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-xl px-4 py-3">
             <div className="text-sm">
@@ -186,7 +191,64 @@ export function CardTrackedPurchases({
               ))}
             </dl>
           </header>
-          {group.purchases.map((t) => {
+          {group.purchases
+            .slice()
+            .sort((a, b) => (b.track?.date ?? b.loose!.date).localeCompare(a.track?.date ?? a.loose!.date))
+            .map((row) =>
+              row.loose ? (
+                <LooseCharge
+                  key={row.loose.id}
+                  cardId={cardId}
+                  charge={row.loose}
+                  fundingAccount={fundingAccount}
+                  available={fundingAvailable}
+                  accounts={paymentAccounts}
+                  today={today}
+                  editable={editable && canTransact}
+                />
+              ) : (
+                <TrackedArticle
+                  key={row.track!.id}
+                  track={row.track!}
+                  cardId={cardId}
+                  fundingAccount={fundingAccount}
+                  fundingAvailable={fundingAvailable}
+                  paymentAccounts={paymentAccounts}
+                  payments={payments}
+                  today={today}
+                  editable={editable}
+                  canTransact={canTransact}
+                />
+              ),
+            )}
+        </section>
+      ))}
+    </section>
+  );
+
+}
+
+function TrackedArticle({
+  track: t,
+  cardId,
+  fundingAccount,
+  fundingAvailable,
+  paymentAccounts,
+  payments,
+  today,
+  editable,
+  canTransact,
+}: {
+  track: TrackedPurchase;
+  cardId: string;
+  fundingAccount: { id: string; name: string } | null;
+  fundingAvailable: number;
+  paymentAccounts: { id: string; name: string; type?: string }[];
+  payments: CardPaymentSummary[];
+  today: string;
+  editable: boolean;
+  canTransact: boolean;
+}) {
         const remaining = Math.max(0, Math.round((t.amount - t.paid) * 100) / 100);
         const percent = Math.min(100, (t.paid / t.amount) * 100);
         return (
@@ -222,7 +284,7 @@ export function CardTrackedPurchases({
             </p>
             <PurchaseFundingControls
               cardId={cardId}
-              track={t}
+              purchase={t}
               fundingAccount={fundingAccount}
               available={fundingAvailable}
               accounts={paymentAccounts}
@@ -244,9 +306,53 @@ export function CardTrackedPurchases({
             )}
           </article>
         );
-          })}
-        </section>
-      ))}
-    </section>
+}
+
+// Un cargo del corte que todavía no sigues: se puede reservar igual, y al
+// hacerlo pasa a seguirse solo.
+function LooseCharge({
+  cardId,
+  charge,
+  fundingAccount,
+  available,
+  accounts,
+  today,
+  editable,
+}: {
+  cardId: string;
+  charge: PurchaseOption;
+  fundingAccount: { id: string; name: string } | null;
+  available: number;
+  accounts: { id: string; name: string; type?: string }[];
+  today: string;
+  editable: boolean;
+}) {
+  return (
+    <div className="bg-card flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3">
+      <div className="min-w-0">
+        <p className="truncate text-sm font-medium">{charge.description || "Compra"}</p>
+        <p className="text-muted-foreground text-xs">{charge.date}</p>
+      </div>
+      <div className="flex items-center gap-3">
+        <span className="text-sm font-semibold tabular-nums">{formatUSD(charge.amount)}</span>
+        <PurchaseFundingControls
+          cardId={cardId}
+          purchase={{
+            transactionId: charge.id,
+            description: charge.description,
+            date: charge.date,
+            amount: charge.amount,
+            funded: 0,
+            funding: [],
+            loan: charge.loan,
+          }}
+          fundingAccount={fundingAccount}
+          available={available}
+          accounts={accounts}
+          today={today}
+          editable={editable}
+        />
+      </div>
+    </div>
   );
 }

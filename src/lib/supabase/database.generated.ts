@@ -2833,6 +2833,10 @@ export type Database = {
         Args: { p_card: string };
         Returns: string | null;
       };
+      card_purchase_loans: {
+        Args: { p_card: string };
+        Returns: Json;
+      };
       set_card_funding_account: {
         Args: { p_account: string | null; p_card: string };
         Returns: undefined;

@@ -1429,3 +1429,58 @@ describe("reserva de compras en la cuenta de fondeo", () => {
     expect(Number((await db.query<{ v: string }>("select funding_account_available($1,'2026-12-28')::text v", [fund])).rows[0].v)).toBe(100);
   });
 });
+
+describe("compras de la tarjeta prestadas a alguien", () => {
+  it("resume lo prestado y lo que ya devolvieron, para reservarlo sin anotarlo aparte", async () => {
+    await db.exec("begin");
+    try {
+      const plastic = "00000000-0000-4000-8000-000000000071",
+        wallet = "00000000-0000-4000-8000-000000000072",
+        shampoo = "00000000-0000-4000-8000-000000000073";
+      await db.exec(`
+        insert into accounts(id,household_id,created_by,name,type,opening_balance,credit_limit,statement_closing_day,payment_due_day)
+          values ('${plastic}','${home}','${user}','Platino','credit_card',0,3000,6,28);
+        insert into accounts(id,household_id,created_by,name,type,opening_balance)
+          values ('${wallet}','${home}','${user}','Efectivo','cash',500);
+      `);
+      const { rows: [{ id: person }] } = await db.query<{ id: string }>(
+        "insert into loan_people(household_id,name) values ($1,'Suegra') returning id", [home],
+      );
+      const cat = (await db.query<{ id: string }>("select id from categories where household_id=$1 and type='expense' limit 1", [home])).rows[0].id;
+      const { rows: [{ id: purchase }] } = await db.query<{ id: string }>(
+        `insert into transactions(household_id,created_by,type,amount,date,account_id,category_id,description,purchase_items)
+         values ($1,$2,'expense',40,'2026-12-02',$3,$4,'Pricesmart',$5) returning id`,
+        [home, user, plastic, cat, JSON.stringify([{ id: shampoo, name: "Shampoo", quantity: 2, unitCents: 1000 }])],
+      );
+      // Una compra suelta en efectivo acompaña al préstamo; no es de la tarjeta.
+      const { rows: [{ id: aside }] } = await db.query<{ id: string }>(
+        `insert into transactions(household_id,created_by,type,amount,date,account_id,category_id,description)
+         values ($1,$2,'expense',5,'2026-12-02',$3,$4,'Pan') returning id`,
+        [home, user, wallet, cat],
+      );
+      // Le presto dos shampoos de esa compra: $20 de los $40, más los $5 del pan.
+      const { rows: [{ id: loan }] } = await db.query<{ id: string }>(
+        "select loan_create_with_purchase_references($1,'2026-12-02',null,null,$2,$3) id",
+        [person, JSON.stringify([{ purchase_id: purchase, item_id: shampoo, quantity: 2 }]),
+          JSON.stringify([{ purchase_id: aside, amount: 5 }])],
+      );
+      const summary = async () =>
+        (await db.query<{ j: Record<string, { lent: number; recovered: number; people: string[] }> }>(
+          "select card_purchase_loans($1) j", [plastic],
+        )).rows[0].j[purchase];
+      expect(await summary()).toEqual({ lent: 20, recovered: 0, people: ["Suegra"] });
+
+      const item = (await db.query<{ id: string }>(
+        "select (value->>'id')::uuid id from jsonb_array_elements(loan_reference_items($1)) where value->>'purchaseId'=$2", [loan, purchase],
+      )).rows[0].id;
+      await db.query("select repay_loan_reference_items($1,'2026-12-05',$2,$3)", [
+        loan, wallet, JSON.stringify([{ loan_item_id: item, amount_cents: 1200 }]),
+      ]);
+      // Lo devuelto se imputa a la compra: ya puedo reservar esos $12.
+      expect(await summary()).toEqual({ lent: 20, recovered: 12, people: ["Suegra"] });
+      expect((await db.query<{ n: number }>("select count(*)::int n from transactions where loan_id=$1 and type='loan_repayment'", [loan])).rows[0].n).toBe(1);
+    } finally {
+      await db.exec("rollback");
+    }
+  });
+});
