@@ -50,6 +50,7 @@ export type Database = {
           created_at: string;
           created_by: string;
           credit_limit: number | null;
+          funding_account_id: string | null;
           household_id: string;
           icon: string;
           id: string;
@@ -71,6 +72,7 @@ export type Database = {
           created_at?: string;
           created_by: string;
           credit_limit?: number | null;
+          funding_account_id?: string | null;
           household_id: string;
           icon?: string;
           id?: string;
@@ -92,6 +94,7 @@ export type Database = {
           created_at?: string;
           created_by?: string;
           credit_limit?: number | null;
+          funding_account_id?: string | null;
           household_id?: string;
           icon?: string;
           id?: string;
@@ -105,6 +108,13 @@ export type Database = {
           updated_at?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "accounts_funding_account_fkey";
+            columns: ["funding_account_id", "household_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id", "household_id"];
+          },
           {
             foreignKeyName: "accounts_created_by_household_id_fkey";
             columns: ["created_by", "household_id"];
@@ -398,6 +408,81 @@ export type Database = {
           transaction_id?: string;
         };
         Relationships: [];
+      };
+      card_purchase_funding: {
+        Row: {
+          account_id: string;
+          amount: number;
+          created_at: string;
+          created_by: string;
+          funded_on: string;
+          household_id: string;
+          id: string;
+          notes: string | null;
+          track_id: string;
+          transfer_id: string | null;
+        };
+        Insert: {
+          account_id: string;
+          amount: number;
+          created_at?: string;
+          created_by: string;
+          funded_on: string;
+          household_id: string;
+          id?: string;
+          notes?: string | null;
+          track_id: string;
+          transfer_id?: string | null;
+        };
+        Update: {
+          account_id?: string;
+          amount?: number;
+          created_at?: string;
+          created_by?: string;
+          funded_on?: string;
+          household_id?: string;
+          id?: string;
+          notes?: string | null;
+          track_id?: string;
+          transfer_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "card_purchase_funding_account_id_household_id_fkey";
+            columns: ["account_id", "household_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id", "household_id"];
+          },
+          {
+            foreignKeyName: "card_purchase_funding_created_by_household_id_fkey";
+            columns: ["created_by", "household_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id", "household_id"];
+          },
+          {
+            foreignKeyName: "card_purchase_funding_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "card_purchase_funding_track_id_household_id_fkey";
+            columns: ["track_id", "household_id"];
+            isOneToOne: false;
+            referencedRelation: "card_purchase_tracks";
+            referencedColumns: ["id", "household_id"];
+          },
+          {
+            foreignKeyName: "card_purchase_funding_transfer_id_household_id_fkey";
+            columns: ["transfer_id", "household_id"];
+            isOneToOne: false;
+            referencedRelation: "transactions";
+            referencedColumns: ["id", "household_id"];
+          },
+        ];
       };
       card_purchase_track_payments: {
         Row: {
@@ -2743,6 +2828,47 @@ export type Database = {
           p_track_id: string;
         };
         Returns: string;
+      };
+      card_funding_account: {
+        Args: { p_card: string };
+        Returns: string | null;
+      };
+      set_card_funding_account: {
+        Args: { p_account: string | null; p_card: string };
+        Returns: undefined;
+      };
+      funding_live_total: {
+        Args: { p_account: string };
+        Returns: number;
+      };
+      funding_account_available: {
+        Args: { p_account: string; p_date: string };
+        Returns: number;
+      };
+      card_statement_funding: {
+        Args: { p_card: string; p_closes_on: string };
+        Returns: {
+          total: number;
+          reserved: number;
+          remaining: number;
+        }[];
+      };
+      reserve_card_purchase: {
+        Args: {
+          p_account_id: string | null;
+          p_amount: number;
+          p_date: string;
+          p_description: string | null;
+          p_id: string;
+          p_notes: string | null;
+          p_track_id: string;
+          p_transfer: boolean;
+        };
+        Returns: string | null;
+      };
+      release_card_purchase_funding: {
+        Args: { p_id: string };
+        Returns: undefined;
       };
       redeem_goal_expense: {
         Args: { p_amount?: number; p_goal_id: string; p_transaction_id: string };
