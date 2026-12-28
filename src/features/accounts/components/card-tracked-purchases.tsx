@@ -8,7 +8,7 @@ import { formatUSD } from "@/lib/format";
 import { payTrackedPurchase, trackPurchase, untrackPurchase } from "../card-actions";
 import { StagedPurchaseControls } from "./staged-purchase-controls";
 import { PurchaseFundingControls } from "./purchase-funding-controls";
-import { groupByStatement } from "../funding";
+import { fundingRemaining, fundingState, groupByStatement } from "../funding";
 import type { CardPaymentSummary, PurchaseOption, TrackedPurchase } from "../queries";
 
 const field = "border-input bg-background h-10 w-full rounded-lg border px-3 text-sm";
@@ -133,10 +133,10 @@ export function CardTrackedPurchases({
   return (
     <section className="space-y-5">
       <div>
-        <h2 className="text-lg font-semibold">Abonos a compras</h2>
+        <h2 className="text-lg font-semibold">Reservas del corte</h2>
         <p className="text-muted-foreground mt-1 text-sm">
           Reservar aparta el dinero de una compra en {fundingAccount?.name ?? "la cuenta que elijas"} sin
-          pagarle todavía a la tarjeta. Abonar sí es un pago real: baja la deuda y se aplica al corte.
+          pagarle todavía a la tarjeta. Los pagos al banco viven dentro de cada compra, plegados.
         </p>
       </div>
 
@@ -144,7 +144,7 @@ export function CardTrackedPurchases({
         <form action={action} className="bg-card grid gap-2 rounded-2xl border p-4 sm:grid-cols-[1fr_auto] sm:items-end">
           <input type="hidden" name="card_id" value={cardId} />
           <label className="grid gap-1 text-sm">
-            Compra a la que quieres irle abonando
+            Compra que quieres seguir de cerca
             <select name="transaction_id" required defaultValue="" className={field}>
               <option value="" disabled>
                 {trackable.length ? "Elige una compra reciente" : "No hay compras recientes con esta tarjeta"}
@@ -249,63 +249,95 @@ function TrackedArticle({
   editable: boolean;
   canTransact: boolean;
 }) {
-        const remaining = Math.max(0, Math.round((t.amount - t.paid) * 100) / 100);
-        const percent = Math.min(100, (t.paid / t.amount) * 100);
-        return (
-          <article key={t.id} className="bg-card space-y-3 rounded-2xl border p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h3 className="truncate font-medium">{t.description || "Compra"}</h3>
-                <p className="text-muted-foreground text-xs">{t.date}</p>
-              </div>
-              {remaining === 0 ? (
-                <span className="text-income inline-flex items-center gap-1 text-sm font-medium">
-                  <CheckCircle2 className="size-4" aria-hidden /> Liquidada
-                </span>
-              ) : (
-                <p className="text-right">
-                  <span className="block text-lg font-semibold tabular-nums">{formatUSD(remaining)}</span>
-                  <span className="text-muted-foreground text-xs">por abonar</span>
-                </p>
-              )}
-            </div>
-            <div
-              className="bg-muted h-2 overflow-hidden rounded-full"
-              role="progressbar"
-              aria-label={`Abonado de ${t.description || "la compra"}`}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(percent)}
-            >
-              <div className={`grow-x h-full rounded-full ${remaining === 0 ? "bg-income" : "bg-primary"}`} style={{ width: `${percent}%` }} />
-            </div>
-            <p className="text-muted-foreground text-sm tabular-nums">
-              Abonado {formatUSD(t.paid)} de {formatUSD(t.amount)}
-            </p>
-            <PurchaseFundingControls
-              cardId={cardId}
-              purchase={t}
-              fundingAccount={fundingAccount}
-              available={fundingAvailable}
-              accounts={paymentAccounts}
-              today={today}
-              editable={editable && canTransact}
-            />
-            {remaining > 0 && editable && canTransact && (
-              <PayForm cardId={cardId} track={t} remaining={remaining} today={today} accounts={paymentAccounts} />
-            )}
-            <StagedPurchaseControls cardId={cardId} track={t} remaining={remaining} accounts={paymentAccounts} payments={payments} today={today} canTransact={editable && canTransact} />
-            {editable && (
-              <form action={untrackPurchase}>
-                <input type="hidden" name="card_id" value={cardId} />
-                <input type="hidden" name="track_id" value={t.id} />
-                <button className="text-muted-foreground hover:text-foreground text-xs underline-offset-4 hover:underline">
-                  {remaining === 0 ? "Quitar de la lista" : "Dejar de seguir (los pagos hechos se conservan)"}
-                </button>
-              </form>
-            )}
-          </article>
-        );
+  const owed = Math.max(0, Math.round((t.amount - t.paid) * 100) / 100);
+  // La barra sigue la reserva: en esta vista importa cuánto dinero ya apartaste.
+  const left = fundingRemaining(t.amount, t.funded);
+  const percent = Math.min(100, (t.funded / t.amount) * 100);
+  const status = fundingState(t.amount, t.funded);
+  return (
+    <article className="bg-card space-y-3 rounded-2xl border p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="truncate font-medium">{t.description || "Compra"}</h3>
+          <p className="text-muted-foreground text-xs">{t.date}</p>
+        </div>
+        <p className="text-right">
+          <span className="block text-lg font-semibold tabular-nums">{formatUSD(t.amount)}</span>
+          {status === "full" ? (
+            <span className="text-income text-xs">reservada</span>
+          ) : (
+            <span className="text-muted-foreground text-xs tabular-nums">faltan {formatUSD(left)}</span>
+          )}
+        </p>
+      </div>
+      <div
+        className="bg-muted h-2 overflow-hidden rounded-full"
+        role="progressbar"
+        aria-label={`Reservado de ${t.description || "la compra"}`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(percent)}
+      >
+        <div
+          className={`grow-x h-full rounded-full ${status === "full" ? "bg-income" : "bg-primary"}`}
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+      <p className="text-muted-foreground text-sm tabular-nums">
+        Reservado {formatUSD(t.funded)} de {formatUSD(t.amount)}
+        {t.paid > 0 && (
+          <>
+            {" · "}
+            <span className="text-income">
+              <CheckCircle2 className="mr-1 inline size-3.5" aria-hidden />
+              {owed === 0 ? "pagada a la tarjeta" : `abonado ${formatUSD(t.paid)} a la tarjeta`}
+            </span>
+          </>
+        )}
+      </p>
+      <PurchaseFundingControls
+        cardId={cardId}
+        purchase={t}
+        fundingAccount={fundingAccount}
+        available={fundingAvailable}
+        accounts={paymentAccounts}
+        today={today}
+        editable={editable && canTransact}
+      />
+      {/* Pagarle a la tarjeta es otra cosa que reservar: va aparte y plegado. */}
+      <details className="group border-t pt-3">
+        <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-sm">
+          Pagos a la tarjeta y abonos programados
+        </summary>
+        <div className="mt-3 space-y-3">
+          <p className="text-muted-foreground text-xs">
+            Lo de aquí abajo sí le paga al banco o programa ese pago. Reservar solo aparta tu dinero.
+          </p>
+          {owed > 0 && editable && canTransact && (
+            <PayForm cardId={cardId} track={t} remaining={owed} today={today} accounts={paymentAccounts} />
+          )}
+          <StagedPurchaseControls
+            cardId={cardId}
+            track={t}
+            remaining={owed}
+            accounts={paymentAccounts}
+            payments={payments}
+            today={today}
+            canTransact={editable && canTransact}
+          />
+          {editable && (
+            <form action={untrackPurchase}>
+              <input type="hidden" name="card_id" value={cardId} />
+              <input type="hidden" name="track_id" value={t.id} />
+              <button className="text-muted-foreground hover:text-foreground text-xs underline-offset-4 hover:underline">
+                {owed === 0 ? "Quitar de la lista" : "Dejar de seguir (los pagos hechos se conservan)"}
+              </button>
+            </form>
+          )}
+        </div>
+      </details>
+    </article>
+  );
 }
 
 // Un cargo del corte que todavía no sigues: se puede reservar igual, y al

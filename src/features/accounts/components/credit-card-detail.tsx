@@ -104,11 +104,14 @@ export function CreditCardDetail(props: Props) {
     payments,
   } = props;
   const [section, setSection] = useState(
-    ["summary", "installments", "abonos", "history", "movements"].includes(
-      props.initialSection ?? "",
-    )
-      ? props.initialSection!
-      : "summary",
+    // «abonos» era el nombre anterior de esta pestaña: los enlaces viejos siguen sirviendo.
+    props.initialSection === "abonos"
+      ? "reservas"
+      : ["summary", "installments", "reservas", "history", "movements"].includes(
+            props.initialSection ?? "",
+          )
+        ? props.initialSection!
+        : "summary",
   );
   const [modal, setModal] = useState<Modal | null>(null);
   const cut = cardCutSummary(estimate, statements, today);
@@ -543,7 +546,7 @@ export function CreditCardDetail(props: Props) {
         {[
           ["summary", "Resumen"],
           ["installments", `Cuotas (${active.length})`],
-          ["abonos", `Abonos (${props.tracked.filter((t) => t.paid < t.amount).length})`],
+          ["reservas", `Reservas (${props.tracked.filter((t) => t.funded < t.amount).length})`],
           ["history", "Historial"],
           ["movements", "Movimientos"],
         ].map(([value, label]) => (
@@ -602,7 +605,7 @@ export function CreditCardDetail(props: Props) {
           </div>
         </section>
       )}
-      {section === "abonos" && (
+      {section === "reservas" && (
         <CardTrackedPurchases
           cardId={account.id}
           tracked={props.tracked}

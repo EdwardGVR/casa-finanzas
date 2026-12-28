@@ -94,8 +94,19 @@ export default {
       ],
     },
     {
+      title: "Reservar el dinero de una compra",
+      text: "En **Reservas** de la tarjeta, cada cargo del corte trae un botón que dice cómo va: *Reservar*, el importe que falta, o *Reservado*. Reservar aparta tu dinero en la cuenta donde juntas lo de esa tarjeta; no le paga al banco ni cambia la deuda.",
+      tips: [
+        "Elige la cuenta en **Configurar tarjeta → Cuenta donde reservas el dinero de esta tarjeta**. Sin ella no puedes reservar.",
+        "En el diálogo, la primera opción del desplegable usa el saldo que ya tienes en esa cuenta; las demás crean la transferencia en el momento.",
+        "La cabecera de cada corte suma **Total**, **Reservado** y **Restante**. Puedes reservar a medias y completar después.",
+        "Al pagar el corte, las reservas de sus compras dejan de ocupar saldo solas: no hay que liberarlas.",
+        "Si la compra es de alguien a quien se la prestaste, el diálogo ofrece reservar justo lo que ya te devolvió.",
+      ],
+    },
+    {
       title: "Programar abonos staged",
-      text: "Elige **Dejar compra staged** al registrarla o desde su detalle. En **Abonos** de la tarjeta puedes programar cada pago con fecha, monto y cuenta. Proyecciones adelanta el importe del pago de tarjeta que cubre.",
+      text: "Elige **Dejar compra staged** al registrarla o desde su detalle. Dentro de cada compra, en **Pagos a la tarjeta y abonos programados**, puedes programar cada pago con fecha, monto y cuenta. Proyecciones adelanta el importe del pago de tarjeta que cubre. Ojo: eso sí le paga al banco, a diferencia de reservar.",
       tips: [
         "Una compra de $150 con dos abonos de $75 sigue siendo un solo gasto. Al confirmar cada pago se reduce el pendiente de la compra.",
         "Usa **Aplicar un pago ya registrado** si el dinero ya salió. Para un pago programado que sí realizaste, usa **Confirmar pago real** con la fecha correcta.",
