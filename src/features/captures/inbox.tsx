@@ -105,19 +105,28 @@ function Connection({ channel }: { channel: "android" | "gmail" }) {
         </button>
       </div>
       {key && (
-        <button
-          className="text-primary underline"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(key);
-              toast.success("Clave copiada.");
-            } catch {
-              window.prompt("Copia la clave", key);
-            }
-          }}
-        >
-          Copiar clave privada antes de cerrar
-        </button>
+        <div className="space-y-2">
+          <code className="bg-muted block rounded-lg p-2 font-mono text-xs break-all select-all">
+            {key}
+          </code>
+          <button
+            className="text-primary underline"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(key);
+                toast.success("Clave copiada.");
+              } catch {
+                window.prompt("Copia la clave", key);
+              }
+            }}
+          >
+            Copiar clave privada antes de cerrar
+          </button>
+          <p className="text-muted-foreground text-xs">
+            Se muestra una sola vez. Al salir de esta página no vuelve a
+            aparecer.
+          </p>
+        </div>
       )}
       {channel === "gmail" ? (
         <ol className="list-decimal space-y-2 pl-4">
