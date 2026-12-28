@@ -105,6 +105,16 @@ export default {
       ],
     },
     {
+      title: "Ajustar las fechas de un corte",
+      text: "El día de corte de la tarjeta es la regla general, pero los bancos la mueven de un mes a otro. En la cabecera de cada corte de **Reservas**, y en cada estado de **Estados del banco**, usa **Ajustar fechas** para poner el corte y el pago reales de ese ciclo.",
+      tips: [
+        "Solo cambia ese ciclo: los demás siguen con el día configurado en la tarjeta.",
+        "Las compras se reparten solas según la fecha nueva; no hay que reasignarlas una por una.",
+        "Un corte ajustado se marca con la etiqueta *ajustado* y guarda tu nota. **Volver a la fecha habitual** lo deshace.",
+        "Si ya registraste el estado del banco de ese ciclo, se mueve con el corte.",
+      ],
+    },
+    {
       title: "Programar abonos staged",
       text: "Elige **Dejar compra staged** al registrarla o desde su detalle. Dentro de cada compra, en **Pagos a la tarjeta y abonos programados**, puedes programar cada pago con fecha, monto y cuenta. Proyecciones adelanta el importe del pago de tarjeta que cubre. Ojo: eso sí le paga al banco, a diferencia de reservar.",
       tips: [

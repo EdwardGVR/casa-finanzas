@@ -7,7 +7,9 @@ export type FundingState = "none" | "partial" | "full";
 export type FundedPurchase = {
   amount: number;
   funded: number;
-  due: { close: string; date: string };
+  // `expected` es el cierre que tocaba por el día de la tarjeta: identifica el
+  // ciclo aunque el banco lo haya movido.
+  due: { close: string; date: string; expected: string };
 };
 
 // La base solo guarda importes de dos decimales; cualquier otra cosa no cuenta.
@@ -50,12 +52,13 @@ export function statementFunding(purchases: FundedPurchase[]) {
 export function groupByStatement<T extends FundedPurchase>(purchases: T[]) {
   const groups = new Map<
     string,
-    { close: string; due: string; purchases: T[] }
+    { close: string; due: string; expected: string; purchases: T[] }
   >();
   for (const purchase of purchases) {
     const group = groups.get(purchase.due.close) ?? {
       close: purchase.due.close,
       due: purchase.due.date,
+      expected: purchase.due.expected,
       purchases: [],
     };
     group.purchases.push(purchase);

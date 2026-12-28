@@ -9,6 +9,7 @@ import { formatUSD } from "@/lib/format";
 import { payTrackedPurchase, trackPurchase, untrackPurchase } from "../card-actions";
 import { StagedPurchaseControls } from "./staged-purchase-controls";
 import { PurchaseFundingControls } from "./purchase-funding-controls";
+import { CycleDatesForm, type CycleOverride } from "./cycle-dates-form";
 import { fundingRemaining, fundingState, groupByStatement } from "../funding";
 import { statementLabel } from "@/features/finance/statement-label";
 import { useStatementLabelFormat } from "@/lib/theme/use-statement-label";
@@ -114,9 +115,11 @@ export function CardTrackedPurchases({
   fundingAccount,
   fundingAvailable,
   closingDay,
+  cycleDates,
 }: {
   cardId: string;
   closingDay: number;
+  cycleDates: CycleOverride[];
   tracked: TrackedPurchase[];
   trackable: PurchaseOption[];
   paymentAccounts: { id: string; name: string; type?: string }[];
@@ -204,9 +207,14 @@ export function CardTrackedPurchases({
           <header className="bg-muted/40 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-xl px-4 py-3">
             <div className="text-sm">
               <p className="font-semibold">{label(group.close)}</p>
-              <p className="text-muted-foreground text-xs">
-                Corte {group.close} · Pago {group.due}
-              </p>
+              <CycleDatesForm
+                cardId={cardId}
+                expected={group.expected}
+                closesOn={group.close}
+                dueOn={group.due}
+                override={cycleDates.find((cycle) => cycle.expectedClosesOn === group.expected) ?? null}
+                editable={editable}
+              />
             </div>
             <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm tabular-nums">
               {[

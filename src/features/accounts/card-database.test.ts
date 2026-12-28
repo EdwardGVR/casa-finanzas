@@ -15,6 +15,7 @@ describe("card payment database integration", () => {
     db = new PGlite();
     await db.exec(`
       create role authenticated;
+      create role anon;
       create schema auth;
       create function auth.uid() returns uuid language sql as $$ select '${user}'::uuid $$;
       create table households(id uuid primary key, timezone text);
@@ -96,6 +97,12 @@ describe("card payment database integration", () => {
         "utf8",
       ),
     );
+    await db.exec(
+      await readFile(
+        "supabase/migrations/20261228000110_card_cycle_dates.sql",
+        "utf8",
+      ),
+    );
     const legacy = randomUUID(),
       legacyPayment = randomUUID();
     await db.query(
@@ -125,7 +132,7 @@ describe("card payment database integration", () => {
     (await db.query<T>(sql, args)).rows;
   const clean = async () => {
     await db.exec(
-      `truncate attachments,card_payments,card_statements,transactions,card_statement_installments,card_statement_allocations,card_installment_payment_allocations,schedule,storage.objects; update accounts set opening_balance=1000 where id='${card}'; update card_installment_plans set first_close='2099-09-07',installments=1,amount=20;`,
+      `truncate attachments,card_cycle_dates,card_payments,card_statements,transactions,card_statement_installments,card_statement_allocations,card_installment_payment_allocations,schedule,storage.objects; update accounts set opening_balance=1000 where id='${card}'; update card_installment_plans set first_close='2099-09-07',installments=1,amount=20;`,
     );
   };
   const statement = async (close: string, amount = 40) => {
@@ -415,6 +422,31 @@ describe("card payment database integration", () => {
     expect(allocated.find((item) => item.statement_id === second)?.paid).toBe(
       "30.00",
     );
+  });
+  // Los bancos mueven el corte de un mes a otro y el estado del banco va con él.
+  it("moves the bank statement when a cycle closes on another day", async () => {
+    await clean();
+    const state = await statement("2026-09-07", 40);
+    await query("select set_card_cycle_dates($1,'2026-09-07','2026-09-11','2026-10-02','Feriado')", [card]);
+    expect(
+      await query("select closes_on::text,starts_on::text,due_on::text from card_statements where id=$1", [state]),
+    ).toEqual([{ closes_on: "2026-09-11", starts_on: "2026-08-12", due_on: "2026-10-02" }]);
+    await query("select clear_card_cycle_dates($1,'2026-09-07')", [card]);
+    expect(
+      await query("select closes_on::text,starts_on::text from card_statements where id=$1", [state]),
+    ).toEqual([{ closes_on: "2026-09-07", starts_on: "2026-08-08" }]);
+  });
+  it("rejects a cycle that is not the card's own closing day", async () => {
+    await clean();
+    await expect(
+      query("select set_card_cycle_dates($1,'2026-09-08','2026-09-11','2026-10-02','')", [card]),
+    ).rejects.toThrow(/día de corte/);
+  });
+  it("keeps an adjusted close inside its own month", async () => {
+    await clean();
+    await expect(
+      query("select set_card_cycle_dates($1,'2026-09-07','2026-10-07','2026-10-30','')", [card]),
+    ).rejects.toThrow(/cerca de la que tocaba/);
   });
   it("uses later wholly unallocated payments when an earlier payment is corrected", async () => {
     await clean();

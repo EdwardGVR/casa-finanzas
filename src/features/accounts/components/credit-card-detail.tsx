@@ -29,6 +29,7 @@ import type {
   TrackedPurchase,
 } from "../queries";
 import { CardTrackedPurchases } from "./card-tracked-purchases";
+import { CycleDatesForm, type CycleOverride } from "./cycle-dates-form";
 import { CardFundingAccountForm } from "./purchase-funding-controls";
 import {
   cardCutSummary,
@@ -84,6 +85,7 @@ type Props = {
   trackable: PurchaseOption[];
   fundingAccount: { id: string; name: string } | null;
   fundingAvailable: number;
+  cycleDates: CycleOverride[];
   newMovement: ReactNode;
   movements: ReactNode;
 };
@@ -126,6 +128,9 @@ export function CreditCardDetail(props: Props) {
     ? Math.max(0, Math.min(100, (account.balance / account.credit_limit) * 100))
     : 0;
   const lines = statements.flatMap((item) => item.installments);
+  // El corte de un estado puede venir movido por el banco: así se halla su ciclo.
+  const cycleOf = (closesOn: string) =>
+    props.cycleDates.find((cycle) => cycle.closesOn === closesOn) ?? null;
   const plans = props.plans.map((plan) => ({
     plan,
     progress: installmentProgress(
@@ -618,6 +623,7 @@ export function CreditCardDetail(props: Props) {
           fundingAccount={props.fundingAccount}
           fundingAvailable={props.fundingAvailable}
           closingDay={account.statement_closing_day ?? 1}
+          cycleDates={props.cycleDates}
         />
       )}
       {section === "installments" && (
@@ -686,6 +692,16 @@ export function CreditCardDetail(props: Props) {
                 <p className="text-muted-foreground mt-1 text-sm">
                   Fecha límite {date(item.dueOn)}
                 </p>
+                <div className="mt-2">
+                  <CycleDatesForm
+                    cardId={account.id}
+                    expected={cycleOf(item.closesOn)?.expectedClosesOn ?? item.closesOn}
+                    closesOn={item.closesOn}
+                    dueOn={item.dueOn}
+                    override={cycleOf(item.closesOn)}
+                    editable={editable}
+                  />
+                </div>
                 <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
                   {[
                     ["Banco", item.bankDue],

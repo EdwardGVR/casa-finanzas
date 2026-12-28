@@ -2,6 +2,7 @@ import "server-only";
 import { requireModule } from "@/features/permissions/queries";
 import { canAccess } from "@/features/permissions/modules";
 import { cardStatementCycle, purchaseStatementDates } from "@/features/finance/card-cycle";
+import { statementCycleFor, type CycleDates } from "@/features/finance/statement-label";
 import { todayInTimeZone } from "@/features/recurring/processing";
 import type { Database } from "@/lib/supabase/database.types";
 import { accountIdSchema } from "./schemas";
@@ -11,6 +12,12 @@ import {
   statementSettlementStatus,
   type CardStatementSummary,
 } from "./card-settlement";
+
+function shiftDay(date: string, days: number) {
+  const value = new Date(`${date}T00:00:00Z`);
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
+}
 
 export type Account = Database["public"]["Tables"]["accounts"]["Row"];
 export type AccountWithBalance = Account & { balance: number };
@@ -26,7 +33,7 @@ export type TrackedPurchase = {
   funding: { id: string; amount: number; date: string; accountId: string; transferId: string | null }[];
   loan: { lent: number; recovered: number; people: string[] } | null;
   assignedClose: string | null;
-  due: { date: string; bank: boolean; close: string; settled: boolean };
+  due: { date: string; bank: boolean; close: string; expected: string; settled: boolean };
   applied: { paymentId: string; amount: number }[];
   plans: Pick<Database["public"]["Tables"]["staged_purchase_plans"]["Row"], "id" | "account_id" | "planned_on" | "amount" | "fixed" | "automatic_transfer_id">[];
 };
@@ -35,7 +42,7 @@ export type PurchaseOption = {
   description: string;
   date: string;
   amount: number;
-  due: { close: string; date: string };
+  due: { close: string; date: string; expected: string };
   loan: { lent: number; recovered: number; people: string[] } | null;
 };
 export type CardPaymentSummary = {
@@ -221,6 +228,7 @@ export async function getAccount(id: string) {
   let payments: CardPaymentSummary[] = [];
   let tracked: TrackedPurchase[] = [];
   let trackable: PurchaseOption[] = [];
+  let cycleDates: (CycleDates & { note: string })[] = [];
   const canTransact = canAccess(
     profile.role,
     permissions,
@@ -229,10 +237,41 @@ export async function getAccount(id: string) {
   );
   if (account.type === "credit_card" && timezoneResult?.data) {
     today = todayInTimeZone(new Date(), timezoneResult.data.timezone);
-    const cycle = cardStatementCycle(
-      today,
-      account.statement_closing_day!,
-      account.payment_due_day!,
+    // Cortes que el banco movió: mandan sobre el día fijo de la tarjeta.
+    const adjusted = await supabase
+      .from("card_cycle_dates")
+      .select("expected_closes_on,closes_on,due_on,note")
+      .eq("card_id", id)
+      .order("expected_closes_on");
+    if (adjusted.error) throw new Error("No se pudieron cargar los cortes ajustados.");
+    cycleDates = (adjusted.data ?? []).map((row) => ({
+      expectedClosesOn: row.expected_closes_on,
+      closesOn: row.closes_on,
+      dueOn: row.due_on,
+      note: row.note,
+    }));
+    // Un corte reasignado a mano también sigue la fecha real de su ciclo.
+    const byExpected = (expected: string) => {
+      const match = cycleDates.find((item) => item.expectedClosesOn === expected);
+      return match
+        ? { closesOn: match.closesOn, dueOn: match.dueOn, expectedClosesOn: expected }
+        : { closesOn: expected, dueOn: null, expectedClosesOn: expected };
+    };
+    // El período también empieza donde terminó de verdad el ciclo anterior.
+    const adjust = <T extends { startsOn: string; closesOn: string; dueOn: string }>(dates: T) => {
+      const match = cycleDates.find((item) => item.expectedClosesOn === dates.closesOn);
+      const before = cycleDates.find((item) => item.closesOn !== item.expectedClosesOn
+        && item.expectedClosesOn === shiftDay(dates.startsOn, -1));
+      if (!match && !before) return dates;
+      return {
+        ...dates,
+        startsOn: before ? shiftDay(before.closesOn, 1) : dates.startsOn,
+        closesOn: match?.closesOn ?? dates.closesOn,
+        dueOn: match?.dueOn ?? dates.dueOn,
+      };
+    };
+    const cycle = adjust(
+      cardStatementCycle(today, account.statement_closing_day!, account.payment_due_day!),
     );
     const [
       balanceResult,
@@ -465,6 +504,14 @@ export async function getAccount(id: string) {
             .filter((l) => l.track_id === t.id)
             .reduce((sum, l) => sum + Math.round(Number(l.amount) * 100), 0) / 100;
         const dates = purchaseStatementDates(tx.date, account.statement_closing_day!, account.payment_due_day!, t.assigned_closes_on);
+        // Si el banco movió ese corte, su fecha real manda sobre la calculada.
+        const cycle = t.assigned_closes_on
+          ? byExpected(t.assigned_closes_on)
+          : statementCycleFor(tx.date, account.statement_closing_day!, cycleDates);
+        if (cycle) {
+          dates.close = cycle.closesOn;
+          if (cycle.dueOn) dates.due = cycle.dueOn;
+        }
         const exact = statements.find((item) => item.closesOn === dates.close);
         const applied = (links.data ?? []).filter((item) => item.track_id === t.id)
           .map((item) => ({ paymentId: item.card_payment_id, amount: Number(item.amount) }));
@@ -481,7 +528,8 @@ export async function getAccount(id: string) {
         return [{ id: t.id, transactionId: tx.id, description: tx.description, date: tx.date,
           amount: Number(tx.amount), paid, staged: t.staged, funded, funding, applied, assignedClose: t.assigned_closes_on,
           loan: loans[tx.id] ?? null,
-          due: { date: exact?.dueOn ?? dates.due, bank: Boolean(exact), close: dates.close, settled: exact?.status === "settled" },
+          due: { date: exact?.dueOn ?? dates.due, bank: Boolean(exact), close: dates.close,
+            expected: cycle?.expectedClosesOn ?? dates.close, settled: exact?.status === "settled" },
           plans: (planned.data ?? []).filter((plan) => plan.track_id === t.id && !applied.some((payment) => payment.paymentId === plan.id)),
         }];
       });
@@ -491,12 +539,18 @@ export async function getAccount(id: string) {
         .filter((tx) => !followed.has(tx.id))
         .map((tx) => {
           const dates = purchaseStatementDates(tx.date, account.statement_closing_day!, account.payment_due_day!, null);
+          const cycle = statementCycleFor(tx.date, account.statement_closing_day!, cycleDates);
+          if (cycle) {
+            dates.close = cycle.closesOn;
+            if (cycle.dueOn) dates.due = cycle.dueOn;
+          }
           return {
             id: tx.id,
             description: tx.description,
             date: tx.date,
             amount: Number(tx.amount),
-            due: { close: dates.close, date: statements.find((item) => item.closesOn === dates.close)?.dueOn ?? dates.due },
+            due: { close: dates.close, expected: cycle?.expectedClosesOn ?? dates.close,
+              date: statements.find((item) => item.closesOn === dates.close)?.dueOn ?? dates.due },
             loan: loans[tx.id] ?? null,
           };
         });
@@ -525,6 +579,7 @@ export async function getAccount(id: string) {
     tracked,
     trackable,
     canTransact,
+    cycleDates,
     fundingAccount: fundingAccount ? { id: fundingAccount.id, name: fundingAccount.name } : null,
     fundingAvailable,
     paymentAccounts: accounts.filter(

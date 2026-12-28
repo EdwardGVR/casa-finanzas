@@ -409,6 +409,67 @@ export type Database = {
         };
         Relationships: [];
       };
+      card_cycle_dates: {
+        Row: {
+          card_id: string;
+          closes_on: string;
+          created_at: string;
+          created_by: string;
+          due_on: string;
+          expected_closes_on: string;
+          household_id: string;
+          id: string;
+          note: string;
+          updated_at: string;
+        };
+        Insert: {
+          card_id: string;
+          closes_on: string;
+          created_at?: string;
+          created_by: string;
+          due_on: string;
+          expected_closes_on: string;
+          household_id: string;
+          id?: string;
+          note?: string;
+          updated_at?: string;
+        };
+        Update: {
+          card_id?: string;
+          closes_on?: string;
+          created_at?: string;
+          created_by?: string;
+          due_on?: string;
+          expected_closes_on?: string;
+          household_id?: string;
+          id?: string;
+          note?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "card_cycle_dates_card_id_household_id_fkey";
+            columns: ["card_id", "household_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id", "household_id"];
+          },
+          {
+            foreignKeyName: "card_cycle_dates_created_by_household_id_fkey";
+            columns: ["created_by", "household_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id", "household_id"];
+          },
+          {
+            foreignKeyName: "card_cycle_dates_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       card_purchase_funding: {
         Row: {
           account_id: string;
@@ -2872,6 +2933,20 @@ export type Database = {
       };
       release_card_purchase_funding: {
         Args: { p_id: string };
+        Returns: undefined;
+      };
+      set_card_cycle_dates: {
+        Args: {
+          p_card: string;
+          p_closes_on: string;
+          p_due_on: string;
+          p_expected_closes_on: string;
+          p_note?: string;
+        };
+        Returns: string;
+      };
+      clear_card_cycle_dates: {
+        Args: { p_card: string; p_expected_closes_on: string };
         Returns: undefined;
       };
       redeem_goal_expense: {

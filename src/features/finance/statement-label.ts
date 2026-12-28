@@ -80,3 +80,46 @@ export function statementCloseFor(date: string, closingDay: number) {
   if (close < value) close = at(value.getUTCFullYear(), value.getUTCMonth() + 1);
   return close.toISOString().slice(0, 10);
 }
+
+export type CycleDates = { expectedClosesOn: string; closesOn: string; dueOn: string };
+
+/**
+ * Corte al que pertenece una fecha cuando algún ciclo cerró en otro día. El
+ * ciclo ajustado manda sobre el cálculo del día fijo: una compra cae en él si
+ * ocurre después del cierre del ciclo anterior y hasta su propio cierre real.
+ */
+export function statementCycleFor(date: string, closingDay: number, cycles: CycleDates[] = []) {
+  const natural = statementCloseFor(date, closingDay);
+  if (!natural) return null;
+  const byExpected = new Map(cycles.map((cycle) => [cycle.expectedClosesOn, cycle]));
+  const realClose = (expected: string) => byExpected.get(expected)?.closesOn ?? expected;
+  const previousOf = (expected: string) => {
+    const start = statementStart(expected, closingDay);
+    return start ? dayBefore(start) : null;
+  };
+
+  // Un ajuste nunca mueve el cierre más de un mes, así que solo el ciclo natural
+  // y sus dos vecinos pueden reclamar esta fecha.
+  const candidates = [previousOf(natural), natural, statementCloseFor(dayAfter(natural), closingDay)];
+  for (const expected of candidates) {
+    if (!expected) continue;
+    const previous = previousOf(expected);
+    const opensAfter = previous ? realClose(previous) : "";
+    const closesOn = realClose(expected);
+    if (date > opensAfter && date <= closesOn)
+      return { closesOn, expectedClosesOn: expected, dueOn: byExpected.get(expected)?.dueOn ?? null };
+  }
+  return { closesOn: realClose(natural), expectedClosesOn: natural, dueOn: byExpected.get(natural)?.dueOn ?? null };
+}
+
+function dayAfter(date: string) {
+  const value = new Date(`${date}T00:00:00Z`);
+  value.setUTCDate(value.getUTCDate() + 1);
+  return value.toISOString().slice(0, 10);
+}
+
+function dayBefore(date: string) {
+  const value = new Date(`${date}T00:00:00Z`);
+  value.setUTCDate(value.getUTCDate() - 1);
+  return value.toISOString().slice(0, 10);
+}

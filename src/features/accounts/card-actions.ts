@@ -395,3 +395,45 @@ export async function setCardFundingAccount(_: FormState, form: FormData): Promi
   refresh(card.data);
   return { ok: account.data ? "Cuenta de reserva guardada." : "Cuenta de reserva quitada." };
 }
+
+// Los bancos mueven el corte de un mes a otro: aquí queda la fecha real del ciclo.
+export async function saveCardCycleDates(_: FormState, form: FormData): Promise<FormState> {
+  const { supabase } = await requireModule("accounts", "edit");
+  const input = z
+    .object({
+      card_id: accountIdSchema,
+      expected: z.string().date(),
+      closes_on: z.string().date(),
+      due_on: z.string().date(),
+      note: z.string().max(240).optional(),
+    })
+    .safeParse(Object.fromEntries(form));
+  if (!input.success) return { error: "Revisa las fechas del corte." };
+  const { card_id, expected, closes_on, due_on, note } = input.data;
+  if (due_on <= closes_on) return { error: "El pago debe ser después del corte." };
+  const { error } = await supabase.rpc("set_card_cycle_dates", {
+    p_card: card_id,
+    p_expected_closes_on: expected,
+    p_closes_on: closes_on,
+    p_due_on: due_on,
+    p_note: note?.trim() ?? "",
+  });
+  if (error) return { error: error.message };
+  refresh(card_id);
+  return { ok: "Fechas del corte guardadas." };
+}
+
+export async function clearCardCycleDates(_: FormState, form: FormData): Promise<FormState> {
+  const { supabase } = await requireModule("accounts", "edit");
+  const input = z
+    .object({ card_id: accountIdSchema, expected: z.string().date() })
+    .safeParse(Object.fromEntries(form));
+  if (!input.success) return { error: "Revisa el corte." };
+  const { error } = await supabase.rpc("clear_card_cycle_dates", {
+    p_card: input.data.card_id,
+    p_expected_closes_on: input.data.expected,
+  });
+  if (error) return { error: error.message };
+  refresh(input.data.card_id);
+  return { ok: "El corte vuelve a su fecha habitual." };
+}

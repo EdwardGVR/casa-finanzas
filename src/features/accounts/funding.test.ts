@@ -14,7 +14,7 @@ const purchase = (
 ) => ({
   amount,
   funded,
-  due: { close, date: due },
+  due: { close, date: due, expected: close },
 });
 
 describe("estado de la reserva de una compra", () => {

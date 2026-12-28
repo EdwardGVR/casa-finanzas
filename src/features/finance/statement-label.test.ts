@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { statementCloseFor, statementLabel, statementStart } from "./statement-label";
+import {
+  statementCloseFor,
+  statementCycleFor,
+  statementLabel,
+  statementStart,
+} from "./statement-label";
 
 describe("inicio del período de un corte", () => {
   it("empieza el día después del corte anterior", () => {
@@ -53,5 +58,45 @@ describe("corte al que pertenece una fecha", () => {
 
   it("ajusta el día al último del mes cuando no existe", () => {
     expect(statementCloseFor("2026-02-15", 31)).toBe("2026-02-28");
+  });
+});
+
+describe("ciclo de una compra cuando el banco movió el corte", () => {
+  const cycles = [{ expectedClosesOn: "2026-12-06", closesOn: "2026-12-08", dueOn: "2026-12-30" }];
+
+  it("sin ajustes se comporta como el cálculo normal", () => {
+    expect(statementCycleFor("2026-12-02", 6)).toEqual({
+      closesOn: "2026-12-06",
+      expectedClosesOn: "2026-12-06",
+      dueOn: null,
+    });
+  });
+
+  it("las compras entre el cierre viejo y el nuevo pasan al ciclo ajustado", () => {
+    expect(statementCycleFor("2026-12-07", 6, cycles)).toMatchObject({
+      closesOn: "2026-12-08",
+      expectedClosesOn: "2026-12-06",
+      dueOn: "2026-12-30",
+    });
+    expect(statementCycleFor("2026-12-08", 6, cycles)).toMatchObject({ closesOn: "2026-12-08" });
+  });
+
+  it("el día siguiente al cierre real ya es del corte siguiente", () => {
+    expect(statementCycleFor("2026-12-09", 6, cycles)).toMatchObject({
+      closesOn: "2027-01-06",
+      expectedClosesOn: "2027-01-06",
+    });
+  });
+
+  it("lo anterior al ajuste no se mueve", () => {
+    expect(statementCycleFor("2026-12-01", 6, cycles)).toMatchObject({ closesOn: "2026-12-08" });
+    expect(statementCycleFor("2026-11-20", 6, cycles)).toMatchObject({ closesOn: "2026-12-08" });
+    expect(statementCycleFor("2026-11-05", 6, cycles)).toMatchObject({ closesOn: "2026-11-06" });
+  });
+
+  it("si el corte se adelanta, las compras de esos días caen en el siguiente", () => {
+    const early = [{ expectedClosesOn: "2026-12-06", closesOn: "2026-12-04", dueOn: "2026-12-26" }];
+    expect(statementCycleFor("2026-12-05", 6, early)).toMatchObject({ closesOn: "2027-01-06" });
+    expect(statementCycleFor("2026-12-04", 6, early)).toMatchObject({ closesOn: "2026-12-04" });
   });
 });
