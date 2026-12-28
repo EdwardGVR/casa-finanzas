@@ -3,6 +3,7 @@ import { requireModule } from "@/features/permissions/queries";
 import { canAccess } from "@/features/permissions/modules";
 import { cardStatementCycle, purchaseStatementDates } from "@/features/finance/card-cycle";
 import { statementCycleFor, type CycleDates } from "@/features/finance/statement-label";
+import { signCardImages } from "./card-image";
 import { todayInTimeZone } from "@/features/recurring/processing";
 import type { Database } from "@/lib/supabase/database.types";
 import { accountIdSchema } from "./schemas";
@@ -20,7 +21,11 @@ function shiftDay(date: string, days: number) {
 }
 
 export type Account = Database["public"]["Tables"]["accounts"]["Row"];
-export type AccountWithBalance = Account & { balance: number };
+// La foto propia llega firmada: el bucket es privado y la URL caduca.
+export type AccountWithBalance = Account & {
+  balance: number;
+  card_image_url?: string | null;
+};
 export type TrackedPurchase = {
   id: string;
   transactionId: string;
@@ -122,10 +127,17 @@ export async function getAccounts() {
       Number(balance),
     ]),
   );
+  const images = await signCardImages(
+    supabase,
+    (accountsResult.data ?? []).map((account) => account.card_image_path),
+  );
   return {
     accounts: (accountsResult.data ?? []).map((account) => ({
       ...account,
       balance: balances.get(account.id) ?? Number(account.opening_balance),
+      card_image_url: account.card_image_path
+        ? (images.get(account.card_image_path) ?? null)
+        : null,
     })),
     canEdit: profile.role === "admin" || permissions.accounts === "edit",
   };
@@ -205,9 +217,13 @@ export async function getAccount(id: string) {
     historyCategoriesResult?.error
   )
     throw new Error("No se pudo cargar el detalle de la cuenta.");
+  const images = await signCardImages(supabase, [record.data.card_image_path]);
   const account = {
     ...record.data,
     balance: Number(balance ?? record.data.opening_balance),
+    card_image_url: record.data.card_image_path
+      ? (images.get(record.data.card_image_path) ?? null)
+      : null,
   };
   let statement: {
     startsOn: string;

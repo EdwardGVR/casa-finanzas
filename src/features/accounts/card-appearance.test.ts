@@ -73,6 +73,30 @@ describe("card appearance catalog", () => {
     );
   });
 
+  it("prefers the household's own photo over the catalog artwork", () => {
+    const markup = renderToStaticMarkup(
+      createElement(CardArtwork, {
+        account: {
+          color: "#b79b50",
+          name: "VISA GOLD BA",
+          institution: "banco_agricola",
+          card_network: "visa",
+          card_product: "dorada",
+          card_image_url: "https://example.test/firmada.jpg",
+          card_image_zoom: 1.4,
+          card_image_x: -12.5,
+          card_image_y: 8,
+        },
+      }),
+    );
+
+    expect(markup).toContain("https://example.test/firmada.jpg");
+    expect(markup).not.toContain("bancoagricola.com");
+    expect(markup).toContain(
+      "translate(-50%, -50%) translate(-12.5%, 8%) scale(1.4)",
+    );
+  });
+
   it("keeps official card artwork free of added labels and numbers", () => {
     const markup = renderToStaticMarkup(
       createElement(CardArtwork, {

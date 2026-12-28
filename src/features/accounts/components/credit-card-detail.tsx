@@ -45,6 +45,7 @@ import { CardStatementForm } from "./card-statement-form";
 import { AccountForm } from "./account-form";
 import { archiveAccount } from "../actions";
 import { CardArtwork } from "./card-artwork";
+import { CardImageEditor } from "./card-image-editor";
 
 const money = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -338,8 +339,19 @@ export function CreditCardDetail(props: Props) {
           )}
         </div>
         <div className="relative mt-5 grid gap-6 md:grid-cols-[14rem_minmax(0,1fr)] md:items-center">
-          <div className="w-52 sm:w-56">
+          <div className="w-52 space-y-2 sm:w-56">
             <CardArtwork account={account} />
+            {editable && (
+              <CardImageEditor
+                cardId={account.id}
+                imageUrl={account.card_image_url ?? null}
+                frame={{
+                  zoom: Number(account.card_image_zoom ?? 1),
+                  x: Number(account.card_image_x ?? 0),
+                  y: Number(account.card_image_y ?? 0),
+                }}
+              />
+            )}
           </div>
           <div>
             <div className="grid gap-5 sm:grid-cols-3">

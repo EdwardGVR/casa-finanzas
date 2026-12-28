@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import { cardAppearance, institutions } from "../card-appearance";
+import { cardFrameTransform } from "../card-frame";
 
 type CardIdentity = {
   color: string;
@@ -11,6 +12,11 @@ type CardIdentity = {
   card_network?: string | null;
   card_product?: string | null;
   card_last_four?: string | null;
+  // Foto propia: manda sobre la imagen del catálogo.
+  card_image_url?: string | null;
+  card_image_zoom?: number | null;
+  card_image_x?: number | null;
+  card_image_y?: number | null;
 };
 
 const fallbackStyles: Record<string, string> = {
@@ -52,17 +58,34 @@ export function CardArtwork({
       className={`relative isolate overflow-hidden rounded-2xl bg-linear-to-br shadow-lg ring-1 ring-black/10 ${fallbackStyles[appearance.fallback] ?? fallbackStyles.other} ${compact ? "aspect-[1.58/1] w-12 rounded-lg shadow-none" : "aspect-[1.586/1] w-full max-w-sm"}`}
       aria-label={`${issuer} ${appearance.label}${account.card_last_four ? ` terminada en ${account.card_last_four}` : ""}`}
     >
-      {imageUrl && (
-        <div className={appearance.imageCrop ? "absolute" : "absolute inset-0"} style={appearance.imageCrop}>
-          <Image
-            fill
-            sizes={compact ? compactSize : fullSize}
-            src={imageUrl}
-            alt=""
-            className="object-cover"
-            onError={() => setFailedImage(imageUrl)}
-          />
-        </div>
+      {account.card_image_url ? (
+        // eslint-disable-next-line @next/next/no-img-element -- URL firmada que caduca: no pasa por el optimizador.
+        <img
+          src={account.card_image_url}
+          alt=""
+          draggable={false}
+          className="absolute top-1/2 left-1/2 size-full max-w-none object-contain"
+          style={{
+            transform: cardFrameTransform({
+              zoom: Number(account.card_image_zoom ?? 1),
+              x: Number(account.card_image_x ?? 0),
+              y: Number(account.card_image_y ?? 0),
+            }),
+          }}
+        />
+      ) : (
+        imageUrl && (
+          <div className={appearance.imageCrop ? "absolute" : "absolute inset-0"} style={appearance.imageCrop}>
+            <Image
+              fill
+              sizes={compact ? compactSize : fullSize}
+              src={imageUrl}
+              alt=""
+              className="object-cover"
+              onError={() => setFailedImage(imageUrl)}
+            />
+          </div>
+        )
       )}
     </div>
   );

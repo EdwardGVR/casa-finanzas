@@ -42,6 +42,16 @@ export default {
       ],
     },
     {
+      title: "Poner la imagen de tu tarjeta",
+      text: "Debajo de la tarjeta, en su detalle, usa **Subir imagen** (o **Editar imagen** si ya tiene una) para poner una foto tuya. Arrastra la imagen para moverla y usa el control de **Acercamiento** para el tamaño; al guardar, ese encuadre se usa también en la Billetera y en el panel.",
+      tips: [
+        "Acepta JPG, PNG o WebP de hasta 20 MB; la App la comprime antes de guardarla.",
+        "Las imágenes son privadas de tu hogar: nadie puede verlas sin iniciar sesión.",
+        "**Quitar imagen** devuelve la tarjeta al diseño del catálogo según su emisor y producto.",
+        "Si tu tarjeta ya aparece bien con el diseño del catálogo, no necesitas subir nada.",
+      ],
+    },
+    {
       title: "Confirmar el estado del banco y pagar la tarjeta",
       steps: [
         "Cuando recibas tu estado de cuenta, toca **Confirmar estado del banco**.",

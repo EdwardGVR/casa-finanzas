@@ -43,6 +43,10 @@ export type Database = {
         Row: {
           sort_rank: number
           extension_last_four: string | null;
+          card_image_path: string | null;
+          card_image_x: number;
+          card_image_y: number;
+          card_image_zoom: number;
           card_last_four: string | null;
           card_network: string | null;
           card_product: string | null;
@@ -65,6 +69,10 @@ export type Database = {
         };
         Insert: {
           extension_last_four?: string | null;
+          card_image_path?: string | null;
+          card_image_x?: number;
+          card_image_y?: number;
+          card_image_zoom?: number;
           card_last_four?: string | null;
           card_network?: string | null;
           card_product?: string | null;
@@ -87,6 +95,10 @@ export type Database = {
         };
         Update: {
           extension_last_four?: string | null;
+          card_image_path?: string | null;
+          card_image_x?: number;
+          card_image_y?: number;
+          card_image_zoom?: number;
           card_last_four?: string | null;
           card_network?: string | null;
           card_product?: string | null;

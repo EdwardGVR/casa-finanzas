@@ -6,6 +6,7 @@ import { todayInTimeZone } from "@/features/recurring/processing";
 import { cardStatementCycle } from "@/features/finance/card-cycle";
 import { remainingCardPayment } from "./card-payment";
 import { cardObligations } from "../accounts/card-settlement";
+import { signCardImages } from "../accounts/card-image";
 import { analyticsSnapshotSchema, reportDateRange } from "./schemas";
 
 export type UpcomingPayment = {
@@ -40,7 +41,7 @@ export async function getAnalytics(
       supabase
         .from("accounts")
         .select(
-          "id,name,type,color,is_archived,statement_closing_day,payment_due_day,institution,card_network,card_product,card_last_four",
+          "id,name,type,color,is_archived,statement_closing_day,payment_due_day,institution,card_network,card_product,card_last_four,card_image_path,card_image_zoom,card_image_x,card_image_y",
         )
         .eq("household_id", profile.household_id)
         .order("sort_rank")
@@ -103,6 +104,10 @@ export async function getAnalytics(
     ]),
   );
   const balances = totals.data ?? {};
+  const cardImages = await signCardImages(
+    supabase,
+    catalog.data.map((account) => account.card_image_path),
+  );
   const accounts = catalog.data.map((account) => ({
     id: account.id,
     name: account.name,
@@ -112,6 +117,12 @@ export async function getAnalytics(
     card_network: account.card_network,
     card_product: account.card_product,
     card_last_four: account.card_last_four,
+    card_image_url: account.card_image_path
+      ? (cardImages.get(account.card_image_path) ?? null)
+      : null,
+    card_image_zoom: Number(account.card_image_zoom),
+    card_image_x: Number(account.card_image_x),
+    card_image_y: Number(account.card_image_y),
     balance: Number(balances[account.id]?.balance ?? 0),
   }));
   const horizon = new Date(`${today}T00:00:00Z`);
