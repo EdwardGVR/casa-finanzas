@@ -105,7 +105,10 @@ export function CardImageEditor({
         const upload = await supabase.storage
           .from("cards")
           .upload(path, preview.blob, { contentType: "image/jpeg", upsert: false });
-        if (upload.error) throw new Error("No se pudo subir la imagen.");
+        // El motivo lo da Storage: sin él no se puede distinguir un permiso de
+        // un archivo rechazado.
+        if (upload.error)
+          throw new Error(`No se pudo subir la imagen: ${upload.error.message}`);
         try {
           await saveCardImage(cardId, path, preview.blob.size, values);
         } catch (cause) {
