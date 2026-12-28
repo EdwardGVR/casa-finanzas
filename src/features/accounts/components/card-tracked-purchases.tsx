@@ -7,6 +7,8 @@ import { MoneyInput } from "@/components/ui/money-input";
 import { formatUSD } from "@/lib/format";
 import { payTrackedPurchase, trackPurchase, untrackPurchase } from "../card-actions";
 import { StagedPurchaseControls } from "./staged-purchase-controls";
+import { PurchaseFundingControls } from "./purchase-funding-controls";
+import { groupByStatement } from "../funding";
 import type { CardPaymentSummary, PurchaseOption, TrackedPurchase } from "../queries";
 
 const field = "border-input bg-background h-10 w-full rounded-lg border px-3 text-sm";
@@ -106,11 +108,15 @@ export function CardTrackedPurchases({
   today,
   editable,
   canTransact,
+  fundingAccount,
+  fundingAvailable,
 }: {
   cardId: string;
   tracked: TrackedPurchase[];
   trackable: PurchaseOption[];
   paymentAccounts: { id: string; name: string; type?: string }[];
+  fundingAccount: { id: string; name: string } | null;
+  fundingAvailable: number;
   payments: CardPaymentSummary[];
   today: string;
   editable: boolean;
@@ -124,8 +130,8 @@ export function CardTrackedPurchases({
       <div>
         <h2 className="text-lg font-semibold">Abonos a compras</h2>
         <p className="text-muted-foreground mt-1 text-sm">
-          Elige una compra hecha con esta tarjeta y ve abonándole. Cada abono es un pago real a la
-          tarjeta: baja la deuda y se aplica al corte como cualquier pago.
+          Reservar aparta el dinero de una compra en {fundingAccount?.name ?? "la cuenta que elijas"} sin
+          pagarle todavía a la tarjeta. Abonar sí es un pago real: baja la deuda y se aplica al corte.
         </p>
       </div>
 
@@ -160,7 +166,27 @@ export function CardTrackedPurchases({
         </p>
       )}
 
-      {[...open, ...done].map((t) => {
+      {groupByStatement([...open, ...done]).map((group) => (
+        <section key={group.close} className="space-y-3">
+          <header className="bg-muted/40 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-xl px-4 py-3">
+            <div className="text-sm">
+              <p className="font-semibold">Corte {group.close}</p>
+              <p className="text-muted-foreground text-xs">Pago {group.due}</p>
+            </div>
+            <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm tabular-nums">
+              {[
+                ["Total", group.totals.total, ""],
+                ["Reservado", group.totals.reserved, "text-income"],
+                ["Restante", group.totals.remaining, "text-amber-700 dark:text-amber-300"],
+              ].map(([title, value, tone]) => (
+                <div key={String(title)} className="text-right">
+                  <dt className="text-muted-foreground text-xs">{String(title)}</dt>
+                  <dd className={`font-semibold ${tone}`}>{formatUSD(Number(value))}</dd>
+                </div>
+              ))}
+            </dl>
+          </header>
+          {group.purchases.map((t) => {
         const remaining = Math.max(0, Math.round((t.amount - t.paid) * 100) / 100);
         const percent = Math.min(100, (t.paid / t.amount) * 100);
         return (
@@ -194,6 +220,15 @@ export function CardTrackedPurchases({
             <p className="text-muted-foreground text-sm tabular-nums">
               Abonado {formatUSD(t.paid)} de {formatUSD(t.amount)}
             </p>
+            <PurchaseFundingControls
+              cardId={cardId}
+              track={t}
+              fundingAccount={fundingAccount}
+              available={fundingAvailable}
+              accounts={paymentAccounts}
+              today={today}
+              editable={editable && canTransact}
+            />
             {remaining > 0 && editable && canTransact && (
               <PayForm cardId={cardId} track={t} remaining={remaining} today={today} accounts={paymentAccounts} />
             )}
@@ -209,7 +244,9 @@ export function CardTrackedPurchases({
             )}
           </article>
         );
-      })}
+          })}
+        </section>
+      ))}
     </section>
   );
 }

@@ -29,6 +29,7 @@ import type {
   TrackedPurchase,
 } from "../queries";
 import { CardTrackedPurchases } from "./card-tracked-purchases";
+import { CardFundingAccountForm } from "./purchase-funding-controls";
 import {
   cardCutSummary,
   installmentProgress,
@@ -81,6 +82,8 @@ type Props = {
   payments: CardPaymentSummary[];
   tracked: TrackedPurchase[];
   trackable: PurchaseOption[];
+  fundingAccount: { id: string; name: string } | null;
+  fundingAvailable: number;
   newMovement: ReactNode;
   movements: ReactNode;
 };
@@ -609,6 +612,8 @@ export function CreditCardDetail(props: Props) {
           today={today}
           editable={editable}
           canTransact={canTransact}
+          fundingAccount={props.fundingAccount}
+          fundingAvailable={props.fundingAvailable}
         />
       )}
       {section === "installments" && (
@@ -838,6 +843,11 @@ export function CreditCardDetail(props: Props) {
           {modal?.type === "settings" && (
             <>
               <AccountForm account={account} onSuccess={saved} />
+              <CardFundingAccountForm
+                cardId={account.id}
+                current={props.fundingAccount?.id ?? null}
+                accounts={props.paymentAccounts}
+              />
               <form action={archiveAccount}>
                 <input name="id" type="hidden" value={account.id} />
                 <button className="text-destructive min-h-11 text-sm underline">

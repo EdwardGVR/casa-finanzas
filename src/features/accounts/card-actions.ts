@@ -328,3 +328,70 @@ export async function confirmStagedPurchasePlan(_: FormState, form: FormData): P
   refresh(card.data);
   return { ok: "Abono registrado." };
 }
+
+// Reservar: aparta el monto de la compra en la cuenta de la tarjeta. Con
+// «transfer» mueve el dinero ahora; sin él lo toma del saldo que ya hay allí.
+export async function reserveCardPurchase(_: FormState, form: FormData): Promise<FormState> {
+  const { supabase } = await requireModule("accounts", "edit");
+  await requireModule("transactions", "edit");
+  const parsed = z
+    .object({
+      card_id: accountIdSchema,
+      transaction_id: accountIdSchema,
+      request_id: accountIdSchema,
+      amount: z.string().regex(/^\d{1,12}(\.\d{1,2})?$/),
+      date: z.string().date(),
+      account_id: z.union([z.literal(""), accountIdSchema]),
+      description: z.string().max(240).optional(),
+      notes: z.string().max(500).optional(),
+    })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success || Number(parsed.data.amount) <= 0)
+    return { error: "Revisa el importe, la fecha y la cuenta de la reserva." };
+  const { card_id, transaction_id, request_id, amount, date, account_id, description, notes } = parsed.data;
+  // Elegir cuenta mueve el dinero ahora; dejarla vacía reparte el saldo que ya hay.
+  const moves = Boolean(account_id);
+  // Seguir la compra es el paso previo a reservarla; es idempotente.
+  const track = await supabase.rpc("track_card_purchase", { p_transaction_id: transaction_id });
+  if (track.error) return { error: track.error.message };
+  const { error } = await supabase.rpc("reserve_card_purchase", {
+    p_id: request_id,
+    p_track_id: track.data,
+    p_amount: Number(amount),
+    p_date: date,
+    p_account_id: moves ? account_id : null,
+    p_transfer: moves,
+    p_description: description?.trim() || null,
+    p_notes: notes?.trim() || null,
+  });
+  if (error) return { error: error.message };
+  refresh(card_id);
+  revalidatePath(`/transactions/${transaction_id}`);
+  return { ok: moves ? "Reserva hecha con su transferencia." : "Reserva aplicada al saldo de la cuenta." };
+}
+
+export async function releaseCardPurchaseFunding(_: FormState, form: FormData): Promise<FormState> {
+  const { supabase } = await requireModule("accounts", "edit");
+  await requireModule("transactions", "edit");
+  const card = accountIdSchema.safeParse(form.get("card_id"));
+  const id = accountIdSchema.safeParse(form.get("funding_id"));
+  if (!card.success || !id.success) return { error: "Reserva inválida." };
+  const { error } = await supabase.rpc("release_card_purchase_funding", { p_id: id.data });
+  if (error) return { error: error.message };
+  refresh(card.data);
+  return { ok: "Reserva liberada. La transferencia se conserva." };
+}
+
+export async function setCardFundingAccount(_: FormState, form: FormData): Promise<FormState> {
+  const { supabase } = await requireModule("accounts", "edit");
+  const card = accountIdSchema.safeParse(form.get("card_id"));
+  const account = z.union([z.literal(""), accountIdSchema]).safeParse(form.get("account_id"));
+  if (!card.success || !account.success) return { error: "Elige una cuenta válida." };
+  const { error } = await supabase.rpc("set_card_funding_account", {
+    p_card: card.data,
+    p_account: account.data || null,
+  });
+  if (error) return { error: error.message };
+  refresh(card.data);
+  return { ok: account.data ? "Cuenta de reserva guardada." : "Cuenta de reserva quitada." };
+}

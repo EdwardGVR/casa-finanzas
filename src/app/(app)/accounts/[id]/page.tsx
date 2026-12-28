@@ -81,6 +81,8 @@ export default async function AccountPage({
     payments,
     tracked,
     trackable,
+    fundingAccount,
+    fundingAvailable,
   } = result;
   const newMovement = canTransact && !account.is_archived ? (
     <TransactionDialog options={await getTransactionOptions()} initialAccountId={account.id} />
@@ -170,6 +172,8 @@ export default async function AccountPage({
         payments={payments}
         tracked={tracked}
         trackable={trackable}
+        fundingAccount={fundingAccount}
+        fundingAvailable={fundingAvailable}
         movements={movements}
       />
     );

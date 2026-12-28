@@ -22,6 +22,8 @@ export type TrackedPurchase = {
   amount: number;
   paid: number;
   staged: boolean;
+  funded: number;
+  funding: { id: string; amount: number; date: string; accountId: string; transferId: string | null }[];
   assignedClose: string | null;
   due: { date: string; bank: boolean; close: string; settled: boolean };
   applied: { paymentId: string; amount: number }[];
@@ -412,7 +414,7 @@ export async function getAccount(id: string) {
           .limit(60),
       ]);
       if (tracks.error || recent.error) throw new Error("No se pudieron cargar los abonos a compras.");
-      const [links, purchases, planned] = await Promise.all([
+      const [links, purchases, planned, reserved] = await Promise.all([
         tracks.data.length
           ? supabase
               .from("card_purchase_track_payments")
@@ -431,8 +433,16 @@ export async function getAccount(id: string) {
               .in("track_id", tracks.data.filter((track) => track.staged).map((track) => track.id))
               .order("planned_on")
           : Promise.resolve({ data: [], error: null }),
+        tracks.data.length
+          ? supabase
+              .from("card_purchase_funding")
+              .select("id,track_id,amount,funded_on,account_id,transfer_id")
+              .in("track_id", tracks.data.map((t) => t.id))
+              .order("funded_on")
+          : Promise.resolve({ data: [], error: null }),
       ]);
-      if (links.error || purchases.error || planned.error) throw new Error("No se pudieron cargar los abonos a compras.");
+      if (links.error || purchases.error || planned.error || reserved.error)
+        throw new Error("No se pudieron cargar los abonos a compras.");
       tracked = tracks.data.flatMap((t) => {
         const tx = purchases.data?.find((x) => x.id === t.transaction_id);
         if (!tx) return [];
@@ -444,8 +454,18 @@ export async function getAccount(id: string) {
         const exact = statements.find((item) => item.closesOn === dates.close);
         const applied = (links.data ?? []).filter((item) => item.track_id === t.id)
           .map((item) => ({ paymentId: item.card_payment_id, amount: Number(item.amount) }));
+        const funding = (reserved.data ?? [])
+          .filter((row) => row.track_id === t.id)
+          .map((row) => ({
+            id: row.id,
+            amount: Number(row.amount),
+            date: row.funded_on,
+            accountId: row.account_id,
+            transferId: row.transfer_id,
+          }));
+        const funded = funding.reduce((sum, row) => sum + Math.round(row.amount * 100), 0) / 100;
         return [{ id: t.id, transactionId: tx.id, description: tx.description, date: tx.date,
-          amount: Number(tx.amount), paid, staged: t.staged, applied, assignedClose: t.assigned_closes_on,
+          amount: Number(tx.amount), paid, staged: t.staged, funded, funding, applied, assignedClose: t.assigned_closes_on,
           due: { date: exact?.dueOn ?? dates.due, bank: Boolean(exact), close: dates.close, settled: exact?.status === "settled" },
           plans: (planned.data ?? []).filter((plan) => plan.track_id === t.id && !applied.some((payment) => payment.paymentId === plan.id)),
         }];
@@ -457,6 +477,13 @@ export async function getAccount(id: string) {
         .map((tx) => ({ id: tx.id, description: tx.description, date: tx.date, amount: Number(tx.amount) }));
     }
   }
+  // Cuenta donde se aparta el dinero de esta tarjeta y lo que queda libre en ella.
+  const fundingAccount = account.funding_account_id
+    ? accounts.find((item) => item.id === account.funding_account_id)
+    : undefined;
+  const fundingAvailable = fundingAccount
+    ? Number((await supabase.rpc("funding_account_available", { p_account: fundingAccount.id, p_date: today })).data ?? 0)
+    : 0;
   return {
     account,
     canEdit,
@@ -473,6 +500,8 @@ export async function getAccount(id: string) {
     tracked,
     trackable,
     canTransact,
+    fundingAccount: fundingAccount ? { id: fundingAccount.id, name: fundingAccount.name } : null,
+    fundingAvailable,
     paymentAccounts: accounts.filter(
       (item) => !item.is_archived && item.type !== "credit_card",
     ),
