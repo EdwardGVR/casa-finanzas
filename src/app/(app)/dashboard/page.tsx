@@ -567,6 +567,57 @@ export default async function DashboardPage() {
             </ul>
           </section>
         )}
+        {reservations && reservations.pending.length > 0 && (
+          <section className="bg-card rounded-2xl border p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="font-semibold">Compras por reservar</h2>
+                <p className="text-muted-foreground mt-1 text-xs">
+                  {reservations.pending.length} compra
+                  {reservations.pending.length === 1 ? "" : "s"} sin apartar del
+                  todo · las de pago más cercano primero
+                </p>
+              </div>
+              <ReceiptText
+                className="text-muted-foreground size-5 shrink-0"
+                aria-hidden
+              />
+            </div>
+            <ul className="divide-border mt-4 divide-y border-t">
+              {reservations.pending.slice(0, 5).map((purchase) => (
+                <li key={purchase.transactionId}>
+                  <Link
+                    href={`/accounts/${purchase.cardId}?section=reservas`}
+                    className="hover:bg-muted/50 flex items-center gap-3 rounded-lg py-2.5"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm">
+                        {purchase.description || "Compra"}
+                      </span>
+                      <span className="text-muted-foreground block truncate text-xs">
+                        {purchase.cardName} · paga el{" "}
+                        {day.format(new Date(`${purchase.due}T00:00:00Z`))}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <strong className="block text-sm tabular-nums">
+                        {money.format(purchase.remaining)}
+                      </strong>
+                      <span className="text-muted-foreground block text-xs tabular-nums">
+                        de {money.format(purchase.amount)}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {reservations.pending.length > 5 && (
+              <p className="text-muted-foreground mt-3 text-xs">
+                Y {reservations.pending.length - 5} más.
+              </p>
+            )}
+          </section>
+        )}
         <section className="bg-card rounded-2xl border p-5">
           <div className="flex items-center justify-between gap-3">
             <h2 className="font-semibold">Metas y reservas</h2>

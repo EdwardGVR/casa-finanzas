@@ -51,12 +51,12 @@ export async function getDashboardReservations() {
   const known = new Set(usable.map((card) => card.id));
   const rows = (tracks.data ?? []).filter((track) => known.has(track.card_id));
   if (!rows.length)
-    return { total: 0, reserved: 0, remaining: 0, purchases: 0, cards: [] };
+    return { total: 0, reserved: 0, remaining: 0, purchases: 0, cards: [], pending: [] };
 
   const [purchases, funding, settled, cycles] = await Promise.all([
     supabase
       .from("transactions")
-      .select("id,amount,date")
+      .select("id,description,amount,date")
       .in("id", rows.map((track) => track.transaction_id)),
     supabase
       .from("card_purchase_funding")
@@ -65,7 +65,7 @@ export async function getDashboardReservations() {
     // «Saldado» no es una columna: sale de comparar lo abonado con bank_cash_due.
     supabase
       .from("card_statements")
-      .select("card_id,closes_on,bank_cash_due,card_statement_allocations(amount)")
+      .select("card_id,closes_on,due_on,bank_cash_due,card_statement_allocations(amount)")
       .in("card_id", [...known]),
     supabase
       .from("card_cycle_dates")
@@ -100,6 +100,8 @@ export async function getDashboardReservations() {
       return tx
         ? [{
             cardId: track.card_id,
+            transactionId: tx.id,
+            description: tx.description,
             date: tx.date,
             amount: Number(tx.amount),
             funded: amountByTrack.get(track.id) ?? 0,
@@ -107,18 +109,21 @@ export async function getDashboardReservations() {
           }]
         : [];
     }),
-    settled: (settled.data ?? []).flatMap((row) => {
+    statements: (settled.data ?? []).map((row) => {
       const paid = (row.card_statement_allocations ?? []).reduce(
         (sum, allocation) => sum + Number(allocation.amount),
         0,
       );
-      const status = statementSettlementStatus({
-        bankDue: Number(row.bank_cash_due),
-        paid,
-      });
-      return status === "settled"
-        ? [{ cardId: row.card_id, closesOn: row.closes_on }]
-        : [];
+      return {
+        cardId: row.card_id,
+        closesOn: row.closes_on,
+        dueOn: row.due_on,
+        settled:
+          statementSettlementStatus({
+            bankDue: Number(row.bank_cash_due),
+            paid,
+          }) === "settled",
+      };
     }),
     cycles: byCard,
   });
