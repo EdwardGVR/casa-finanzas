@@ -111,9 +111,32 @@ Ahora aparece en un bloque monoespaciado seleccionable, con el botón de copiar 
 
 ## 4. Funcionalidad añadida en este fork
 
-Dos funciones nuevas, por si interesan aguas arriba.
+Tres funciones nuevas, por si interesan aguas arriba.
 
-### 4.1 Fechas de corte ajustables por ciclo (`e280a5f`)
+### 4.1 Reservas: apartar dinero sin pagarle al banco (`95c833e`, `3e9d097`)
+
+La pestaña de la tarjeta mezclaba dos operaciones que se parecen en la interfaz pero son opuestas en el efecto: **apartar** dinero propio para un cargo futuro y **abonar** a la tarjeta, que sí saca dinero hacia el banco. Confundirlas provocaba pagos reales sin querer.
+
+Ahora están separadas:
+
+- **Reservar** aparta tu dinero en la cuenta donde juntas lo de esa tarjeta. No le paga al banco ni toca la deuda. El botón de cada cargo dice en qué estado está: *Reservar*, el importe que falta, o *Reservado*.
+- **Abonar**, programar *staged* y ajustar el corte quedan plegados dentro de cada compra, con un aviso explícito de que esas sí mueven dinero hacia la tarjeta.
+
+La pestaña pasó a llamarse **Reservas** (antes *Abonos*); los enlaces con `section=abonos` siguen resolviendo, para no romper lo que ya estuviera guardado.
+
+Detalles del diseño que conviene conocer antes de tocarlo:
+
+- La cuenta se elige en **Configurar tarjeta → Cuenta donde reservas el dinero de esta tarjeta**. Sin ella no se puede reservar.
+- Se admite reservar a medias: la cabecera del corte suma **Total**, **Reservado** y **Restante**.
+- Al pagar el corte, las reservas de sus compras dejan de ocupar saldo por su cuenta. No hay que liberarlas a mano.
+- **Liberar** quita la marca pero **conserva la transferencia** que movió el dinero. Es deliberado: la transferencia ocurrió de verdad y borrarla falsearía el saldo de la cuenta.
+- El corte lista también los cargos que todavía no sigues; reservarlos los pasa a seguidos, de modo que los totales cuadren con el estado de cuenta.
+
+**Integración con préstamos.** Si la compra es de alguien a quien se la prestaste, el detalle muestra cuánto es suyo y cuánto ya te devolvió, con un atajo para reservar justo ese importe —el dinero que ya te entró— en vez de anotarlo aparte. Lo calcula `card_purchase_loans(p_card)`, en la migración `20261228000109`.
+
+Una decisión importante de esa función: solo cuenta lo imputado a partidas concretas de la compra. Un abono suelto al préstamo **no** se reparte solo entre las compras, porque repartirlo exigiría inventar un criterio que el usuario no ha expresado.
+
+### 4.2 Fechas de corte ajustables por ciclo (`e280a5f`)
 
 Algunos bancos mueven ligeramente la fecha de corte de un mes a otro, cosa que un día fijo en la tarjeta no puede representar. Se añade `card_cycle_dates` (migración `20261228000110`), que guarda el ajuste de un ciclo concreto conservando el histórico, junto con las funciones `set_card_cycle_dates` y `clear_card_cycle_dates`.
 
@@ -121,7 +144,7 @@ Ajustar un corte no reasigna compras una por una: el reparto se deriva con `stat
 
 Editable tanto en la cabecera del corte como en «Estados del banco».
 
-### 4.2 Imagen propia de la tarjeta (`d956439`)
+### 4.3 Imagen propia de la tarjeta (`d956439`)
 
 Permite subir una foto de la tarjeta y encuadrarla con zoom y desplazamiento (migración `20261228000111`). El bucket `cards` es **privado** y se sirve con URLs firmadas a una hora, no mediante un bucket público: una foto de una tarjeta real es un dato sensible.
 
