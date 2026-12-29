@@ -31,9 +31,9 @@ export default {
       tips: [
         "**Presupuestos del mes** muestra cuánto llevas gastado de cada uno y el porcentaje utilizado. Usa **Ver todos** para ir al detalle.",
         "**Préstamos por cobrar** muestra el total pendiente y los préstamos más importantes; los vencidos aparecen marcados.",
-        "**Reservas de tarjetas** resume cuánto has apartado para las compras de todas tus tarjetas y cuánto falta. Cuenta solo los cortes sin saldar: al pagar un corte, sus reservas dejan de ocupar saldo y salen de aquí. No lo confundas con **Metas y reservas**, que es tu ahorro. Toca una tarjeta para ir directo a sus reservas.",
+        "**Reservas de tarjetas** resume cuánto has apartado para las compras de todas tus tarjetas y cuánto falta. Cuenta solo los cortes vivos: los saldados y los que ya vencieron salen de aquí. No lo confundas con **Metas y reservas**, que es tu ahorro. Toca una tarjeta para ir directo a sus reservas.",
         "**Compras por reservar** lista las compras a las que todavía les falta dinero apartado. Toca cualquiera para abrir las reservas de su tarjeta.",
-        "El orden de las dos listas sale de **cuánto tendrías que apartar por día** para llegar al pago: así pesan a la vez lo cerca que está la fecha y lo que falta. Una compra de $400 que se paga en cuatro días ($100 al día) va por encima de una de $900 que se paga en un mes ($30 al día). Lo que ya venció y sigue sin reservar va siempre arriba.",
+        "El orden de las dos listas sale de **cuánto tendrías que apartar por día** para llegar al pago: así pesan a la vez lo cerca que está la fecha y lo que falta. Una compra de $400 que se paga en cuatro días ($100 al día) va por encima de una de $900 que se paga en un mes ($30 al día). Lo que se paga hoy va arriba. Los cortes cuya fecha de pago ya pasó no aparecen: reservar sirve para juntar el dinero antes de pagarle al banco, así que después deja de tener sentido.",
         "En **Metas y reservas**, cuando a una reserva le toca aporte en esta quincena aparece **Reservas de esta quincena**. Revisa el monto y toca **Apartar** para registrarlo sin salir de Inicio.",
         "**Por recordar** lista tus próximos recordatorios activos (si tienes acceso a Recordatorios).",
       ],

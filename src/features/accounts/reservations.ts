@@ -96,16 +96,16 @@ export function reservationRate(
   return remaining / Math.max(days, 1);
 }
 
-/** Lo vencido primero; después, lo que exige apartar más por día. */
+/** Lo que vence hoy primero; después, lo que exige apartar más por día. */
 function compareUrgency(
   a: { remaining: number; due: string | null },
   b: { remaining: number; due: string | null },
   today: string,
 ): number {
-  const late = (row: { remaining: number; due: string | null }) =>
+  const duesToday = (row: { remaining: number; due: string | null }) =>
     row.remaining > 0 && row.due && row.due <= today ? 1 : 0;
   return (
-    late(b) - late(a) ||
+    duesToday(b) - duesToday(a) ||
     reservationRate(b.remaining, b.due, today) -
       reservationRate(a.remaining, a.due, today) ||
     b.remaining - a.remaining
@@ -141,7 +141,12 @@ export function summarizeReservations(input: {
     );
     const close = cycle?.closesOn ?? dates.close;
     const statement = byClose.get(`${card.id}|${close}`);
-    if (statement?.settled) continue;
+    // El estado del banco manda; si no lo hay, la fecha del ciclo ajustado.
+    const due = statement?.dueOn ?? cycle?.dueOn ?? dates.due;
+    // Fuera lo saldado y lo vencido: reservar es juntar el dinero antes de
+    // pagarle al banco, así que pasada la fecha de pago ya no hay nada que
+    // apartar. Dejarlo dentro convertía la historia en una lista de tareas.
+    if (statement?.settled || due < input.today) continue;
     live.set(card.id, [...(live.get(card.id) ?? []), track]);
 
     const remaining = fundingRemaining(track.amount, track.funded);
@@ -156,8 +161,7 @@ export function summarizeReservations(input: {
         funded: track.funded,
         remaining,
         close,
-        // El estado del banco manda; si no lo hay, la fecha del ciclo ajustado.
-        due: statement?.dueOn ?? cycle?.dueOn ?? dates.due,
+        due,
       });
   }
 

@@ -209,6 +209,8 @@ Ahora un corte cuya fecha de pago ya pasó se marca como **cerrado** —en el se
 
 Deliberadamente **no dice «pagado»**: eso solo lo sabe el estado del banco, y la mayoría de los cortes históricos no lo tienen registrado. Dice lo único que consta, que venció.
 
+La misma regla rige en Inicio: `summarizeReservations` descarta las compras de un corte vencido igual que ya descartaba las de un corte saldado, y las quita también de los totales, porque un resumen que no cuadre con su propia lista es peor que no tenerlo. El criterio es uno solo, en la función pura, y por eso las dos pantallas no pueden separarse.
+
 ---
 
 ## 5. Si vas a hacer fork de este repositorio

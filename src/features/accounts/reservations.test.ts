@@ -196,7 +196,7 @@ describe("summarizeReservations", () => {
       ]);
     });
 
-    it("lo vencido va primero aunque sea poco", () => {
+    it("lo que se paga hoy va primero aunque sea poco", () => {
       const summary = run({
         cards: [bac, cusca],
         tracks: [
@@ -207,20 +207,49 @@ describe("summarizeReservations", () => {
           }),
           track({
             cardId: "cusca",
-            description: "Poco y vencida",
+            description: "Poco y hoy",
             assignedClose: "2027-01-20",
             amount: 15,
           }),
         ],
         statements: [
           abierto("2027-01-06", "2027-01-02"),
-          abierto("2027-01-20", "2026-12-26", "cusca"), // se pagaba el 26
+          abierto("2027-01-20", "2026-12-29", "cusca"), // se paga hoy
         ],
       });
       expect(summary.pending.map((item) => item.description)).toEqual([
-        "Poco y vencida",
+        "Poco y hoy",
         "Mucho y cerca",
       ]);
+    });
+
+    // Reservar sirve para juntar el dinero antes de pagarle al banco: pasada
+    // esa fecha ya no hay nada que apartar y la compra sale del resumen.
+    it("deja fuera las compras de un corte que ya venció", () => {
+      const summary = run({
+        cards: [bac, cusca],
+        tracks: [
+          track({
+            description: "Viva",
+            assignedClose: "2027-01-06",
+            amount: 400,
+          }),
+          track({
+            cardId: "cusca",
+            description: "Vencida",
+            assignedClose: "2027-01-20",
+            amount: 900,
+          }),
+        ],
+        statements: [
+          abierto("2027-01-06", "2027-01-02"),
+          abierto("2027-01-20", "2026-12-28", "cusca"), // venció ayer
+        ],
+      });
+      expect(summary.pending.map((item) => item.description)).toEqual(["Viva"]);
+      // Tampoco cuenta en los totales, o el resumen no cuadraría con la lista.
+      expect(summary).toMatchObject({ total: 400, purchases: 1 });
+      expect(summary.cards.map((card) => card.cardId)).toEqual(["bac"]);
     });
 
     it("las tarjetas se ordenan igual, por su pago más cercano", () => {
