@@ -68,16 +68,16 @@ Con esto, un fork solo necesita cambiar `DEFAULT_HOST` si quiere un valor por de
 
 ### 2.2 El error de vinculación distingue la causa (`3dd0e83`)
 
-Antes, cualquier fallo mostraba la misma frase: *«No se pudo vincular. Revisa la conexión y la clave de Android.»* Esa frase cubría cuatro situaciones distintas y fue la razón principal de que el diagnóstico del punto 1.2 fuera tan largo.
+Antes, cualquier fallo mostraba la misma frase: _«No se pudo vincular. Revisa la conexión y la clave de Android.»_ Esa frase cubría cuatro situaciones distintas y fue la razón principal de que el diagnóstico del punto 1.2 fuera tan largo.
 
 Ahora se distingue:
 
-| Respuesta | Mensaje |
-|---|---|
-| `401` | Quipu no reconoce esta clave. Genera una nueva y cópiala. |
-| `403` | Esa clave no es de Android. Genérala en «Android · SMS y Google Wallet». |
-| `503` | Quipu no pudo consultar su base de datos. |
-| otra o excepción | Sin respuesta de Quipu (*causa*). Revisa la conexión. |
+| Respuesta        | Mensaje                                                                  |
+| ---------------- | ------------------------------------------------------------------------ |
+| `401`            | Quipu no reconoce esta clave. Genera una nueva y cópiala.                |
+| `403`            | Esa clave no es de Android. Genérala en «Android · SMS y Google Wallet». |
+| `503`            | Quipu no pudo consultar su base de datos.                                |
+| otra o excepción | Sin respuesta de Quipu (_causa_). Revisa la conexión.                    |
 
 ### 2.3 Compilación desde Linux (`be38d7d`)
 
@@ -111,7 +111,7 @@ Ahora aparece en un bloque monoespaciado seleccionable, con el botón de copiar 
 
 ## 4. Funcionalidad añadida en este fork
 
-Tres funciones nuevas, por si interesan aguas arriba.
+Cuatro funciones nuevas, por si interesan aguas arriba.
 
 ### 4.1 Reservas: apartar dinero sin pagarle al banco (`95c833e`, `3e9d097`)
 
@@ -119,10 +119,10 @@ La pestaña de la tarjeta mezclaba dos operaciones que se parecen en la interfaz
 
 Ahora están separadas:
 
-- **Reservar** aparta tu dinero en la cuenta donde juntas lo de esa tarjeta. No le paga al banco ni toca la deuda. El botón de cada cargo dice en qué estado está: *Reservar*, el importe que falta, o *Reservado*.
-- **Abonar**, programar *staged* y ajustar el corte quedan plegados dentro de cada compra, con un aviso explícito de que esas sí mueven dinero hacia la tarjeta.
+- **Reservar** aparta tu dinero en la cuenta donde juntas lo de esa tarjeta. No le paga al banco ni toca la deuda. El botón de cada cargo dice en qué estado está: _Reservar_, el importe que falta, o _Reservado_.
+- **Abonar**, programar _staged_ y ajustar el corte quedan plegados dentro de cada compra, con un aviso explícito de que esas sí mueven dinero hacia la tarjeta.
 
-La pestaña pasó a llamarse **Reservas** (antes *Abonos*); los enlaces con `section=abonos` siguen resolviendo, para no romper lo que ya estuviera guardado.
+La pestaña pasó a llamarse **Reservas** (antes _Abonos_); los enlaces con `section=abonos` siguen resolviendo, para no romper lo que ya estuviera guardado.
 
 Detalles del diseño que conviene conocer antes de tocarlo:
 
@@ -149,6 +149,25 @@ Editable tanto en la cabecera del corte como en «Estados del banco».
 Permite subir una foto de la tarjeta y encuadrarla con zoom y desplazamiento (migración `20261228000111`). El bucket `cards` es **privado** y se sirve con URLs firmadas a una hora, no mediante un bucket público: una foto de una tarjeta real es un dato sensible.
 
 El encuadre se guarda como zoom y desplazamiento en porcentaje del rectángulo, no en píxeles, para que se vea igual en el detalle, en la billetera y en las miniaturas.
+
+### 4.4 Inicio: tarjetas de reservas y una pantalla que cada quien ordena (`60e13e7`, `cd5a631`, `0db5717`, `ce678af`, `5465512`)
+
+Dos tarjetas nuevas en Inicio, derivadas de las reservas del punto 4.1:
+
+- **Reservas de tarjetas**: cuánto se sigue en todas las tarjetas, cuánto está ya apartado y cuánto falta, con el desglose por tarjeta ordenado por lo que queda.
+- **Compras por reservar**: las compras con saldo pendiente, de corte más próximo a más lejano.
+
+Las dos viven en `src/features/accounts/reservations.ts`, lógica pura sobre lo que carga `getDashboardReservations()`. Reutiliza `statementFunding`, `fundingRemaining` y `statementCycleFor` en vez de replicar el cálculo en SQL, por dos motivos que no se ven a primera vista: el estado _saldado_ de un corte **no es una columna** —se deriva comparando `card_statement_allocations` contra `bank_cash_due`— y la resolución del cierre depende de `card_cycle_dates` (punto 4.2), que ya estaba resuelta en TypeScript.
+
+Para añadirlas hizo falta ordenar antes la propia pantalla, que tenía las secciones repartidas a mano en tres rejillas distintas:
+
+- **`src/features/dashboard/sections.ts`** es el catálogo: cada tarjeta tiene un identificador estable y un título. Un test comprueba que la página y el catálogo no se separen, de modo que una tarjeta nueva sin dar de alta falla en CI en vez de desaparecer de los ajustes.
+- La página construye un array `{ id, node }` y lo pinta en **una sola rejilla**; el ancho de cada tarjeta es su `lg:col-span-*`.
+- **`dashboard_preferences`** (migración `20261229000113`) guarda, **por usuario y no por hogar**, qué tarjetas se esconden y en qué orden van. El diálogo «Personalizar» de la cabecera las ordena arrastrando la fila por su asa.
+
+La decisión de diseño que conviene conservar si se toca: la preferencia se guarda **sobre** el catálogo, no como la lista definitiva. `order` solo dice qué va antes y `hidden` qué se esconde, así que **una tarjeta nueva aparece sola para todos** en lugar de quedar invisible hasta que cada usuario vuelva a entrar en los ajustes, y una tarjeta retirada se descarta al leer la preferencia. Está cubierto en `src/features/dashboard/layout.test.ts`.
+
+El arrastre usa **eventos de puntero**, no arrastre HTML5 como el resto del proyecto (`catalog-settings.tsx`). El arrastre HTML5 no funciona con el dedo, y esta pantalla se usa sobre todo en el móvil. No hay dependencia nueva: son una función pura `moveTo` y tres manejadores. El asa sigue siendo un botón enfocable y las flechas del teclado mueven la fila, así que no se pierde el orden sin ratón.
 
 ---
 
