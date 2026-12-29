@@ -209,6 +209,12 @@ export function CardTrackedPurchases({
   // Se ve un corte a la vez; por defecto el más reciente.
   const current = groups.find((group) => group.close === cut) ?? groups[0];
   const label = (close: string) => statementLabel(close, closingDay, format);
+  // Reservar sirve para juntar el dinero antes de pagarle al banco, así que
+  // pasada la fecha de pago ya no hay nada que reservar: pagaste o no, pero
+  // apartar deja de tener sentido. Por eso un corte vencido no anuncia un
+  // restante, que se leería como algo pendiente de hacer. No se afirma que
+  // esté pagado, porque eso solo lo sabe el estado del banco.
+  const closed = (group: { due: string }) => group.due < today;
   return (
     <section className="space-y-5">
       <div>
@@ -273,6 +279,7 @@ export function CardTrackedPurchases({
               {groups.map((group) => (
                 <option key={group.close} value={group.close}>
                   {label(group.close)}
+                  {closed(group) ? " · cerrado" : ""}
                 </option>
               ))}
             </select>
@@ -309,7 +316,14 @@ export function CardTrackedPurchases({
           <section key={group.close} className="space-y-3">
             <header className="bg-muted/40 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-xl px-4 py-3">
               <div className="text-sm">
-                <p className="font-semibold">{label(group.close)}</p>
+                <p className="font-semibold">
+                  {label(group.close)}
+                  {closed(group) && (
+                    <span className="text-muted-foreground ml-2 text-xs font-normal">
+                      cerrado · venció el {group.due}
+                    </span>
+                  )}
+                </p>
                 <CycleDatesForm
                   cardId={cardId}
                   expected={group.expected}
@@ -327,11 +341,15 @@ export function CardTrackedPurchases({
                 {[
                   ["Total", group.totals.total, ""],
                   ["Reservado", group.totals.reserved, "text-income"],
-                  [
-                    "Restante",
-                    group.totals.remaining,
-                    "text-amber-700 dark:text-amber-300",
-                  ],
+                  ...(closed(group)
+                    ? []
+                    : [
+                        [
+                          "Restante",
+                          group.totals.remaining,
+                          "text-amber-700 dark:text-amber-300",
+                        ] as [string, number, string],
+                      ]),
                 ].map(([title, value, tone]) => (
                   <div key={String(title)} className="text-right">
                     <dt className="text-muted-foreground text-xs">

@@ -620,10 +620,7 @@ export async function getAccount(id: string) {
       // Compras de esta tarjeta que le prestaste a alguien, con lo ya devuelto.
       const loans = canAccess(profile.role, permissions, "loans", "view")
         ? (((await supabase.rpc("card_purchase_loans", { p_card: id }))
-            .data as Record<
-            string,
-            { lent: number; recovered: number; people: string[] }
-          > | null) ?? {})
+            .data as PurchaseLoans | null) ?? {})
         : {};
       if (links.error || purchases.error || planned.error || reserved.error)
         throw new Error("No se pudieron cargar los abonos a compras.");

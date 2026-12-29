@@ -201,6 +201,14 @@ La pestaña **Reservas** de una tarjeta tenía el mismo recorte por otro lado: o
 
 El mapeo de una compra a su corte salió a `purchase-options.ts`, compartido por la consulta inicial y la acción que trae cada corte: ahí se resuelven los ciclos que el banco movió y la fecha de pago del estado, que es donde dos copias se habrían separado.
 
+### 4.8 Un corte vencido ya no pide reservas (`<commit>`)
+
+Reservar sirve para juntar el dinero **antes** de pagarle al banco. Pasada la fecha de pago del corte ya no hay nada que reservar: pagaste o no, pero apartar dejó de tener sentido. Aun así, la pestaña de reservas anunciaba un **Restante** en cada corte viejo, idéntico al de un corte abierto, de modo que un año de historia se leía como una lista de tareas pendientes.
+
+Ahora un corte cuya fecha de pago ya pasó se marca como **cerrado** —en el selector y en su cabecera, con la fecha en que venció— y deja de mostrar el restante. Total y Reservado siguen ahí, que es la historia. El botón de reservar de cada compra se conserva: sirve para corregir el pasado si hace falta.
+
+Deliberadamente **no dice «pagado»**: eso solo lo sabe el estado del banco, y la mayoría de los cortes históricos no lo tienen registrado. Dice lo único que consta, que venció.
+
 ---
 
 ## 5. Si vas a hacer fork de este repositorio
