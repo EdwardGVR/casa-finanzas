@@ -181,7 +181,7 @@ Cambio puramente visual: la curvatura base pasa de `0.875rem` a `0.5rem` en `src
 
 Para volver atrás o ajustarlo basta esa línea. Los pocos radios fijos que hay en el proyecto —la casilla, la flecha del tooltip, las muestras de color de los gráficos— son de 2 a 4 px y no dependen del token, deliberadamente: a ese tamaño un radio proporcional se vería como un error de renderizado.
 
-### 4.6 Compartir un préstamo como imagen (`<commit>`)
+### 4.6 Compartir un préstamo como imagen (`6c82317`)
 
 Un botón en la tarjeta del préstamo arma un PNG con su detalle —pendiente, prestado y recuperado, fechas, notas y, si hay compras vinculadas, cada ítem con sus abonos— y lo pasa al menú de compartir del sistema (`navigator.share` con `files`), o lo descarga donde eso no exista.
 
