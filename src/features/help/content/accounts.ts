@@ -125,12 +125,23 @@ export default {
       ],
     },
     {
+      title: "Mover una compra de corte",
+      text: "A veces el banco cobra una compra en el corte siguiente al que le tocaba por fecha. Para cuadrarlo, abre el botón del calendario (⟳) que aparece junto a la compra, en **Movimientos** agrupados por **Corte** y en cada cargo de **Reservas**, y elige el corte en que el banco la puso.",
+      tips: [
+        "La fecha de la compra no cambia. Sigue siendo un gasto de su día y de su mes: lo único que cambia es a qué corte pertenece.",
+        "La compra movida se marca con *movida de corte*, y vuelve a lo normal eligiendo **El que toca por fecha**.",
+        "Solo se ofrecen cortes posteriores: un banco puede retrasar un cobro, no cobrarlo antes de que compraras.",
+        "No cambia lo que debes. El monto del corte sale del estado que registras del banco; moverla cambia dónde aparece la compra y cuánto hay que reservar para cada corte.",
+        "Si el banco movió el cierre de todo un ciclo, no muevas las compras una por una: usa **Ajustar fechas** en la cabecera del corte.",
+      ],
+    },
+    {
       title: "Programar abonos staged",
       text: "Elige **Dejar compra staged** al registrarla o desde su detalle. Dentro de cada compra, en **Pagos a la tarjeta y abonos programados**, puedes programar cada pago con fecha, monto y cuenta. Proyecciones adelanta el importe del pago de tarjeta que cubre. Ojo: eso sí le paga al banco, a diferencia de reservar.",
       tips: [
         "Una compra de $150 con dos abonos de $75 sigue siendo un solo gasto. Al confirmar cada pago se reduce el pendiente de la compra.",
         "Usa **Aplicar un pago ya registrado** si el dinero ya salió. Para un pago programado que sí realizaste, usa **Confirmar pago real** con la fecha correcta.",
-        "Usa **Ajustar corte de la compra** si el cargo entró en otro estado de cuenta. Si el corte se salda, los importes explícitamente asignados se conservan y la compra deja de generar avisos de ese corte.",
+        "Si el cargo entró en otro estado de cuenta, muévelo con el botón del calendario de la compra (ver **Mover una compra de corte**). Si el corte se salda, los importes explícitamente asignados se conservan y la compra deja de generar avisos de ese corte.",
         "Para una compra en cuotas que el banco procesó después del cierre, entra a **Cuotas → Corregir primer corte**. Elige el corte que realmente incluyó la primera cuota pendiente. La compra y los pagos registrados se conservan.",
         "En la **campana → Ver toda la bandeja** puedes elegir avisos al corte y 7 días, 2 días o el mismo día del vencimiento. Activa tu dispositivo ahí para recibirlos en el teléfono.",
       ],

@@ -37,7 +37,7 @@ export async function getDashboardReservations() {
       .eq("is_archived", false),
     supabase
       .from("card_purchase_tracks")
-      .select("id,card_id,transaction_id,assigned_closes_on"),
+      .select("id,card_id,transaction_id"),
   ]);
   if (cards.error || tracks.error)
     throw new Error("No se pudo cargar el estado de las reservas.");
@@ -68,7 +68,7 @@ export async function getDashboardReservations() {
   const [purchases, funding, settled, cycles] = await Promise.all([
     supabase
       .from("transactions")
-      .select("id,description,amount,date")
+      .select("id,description,amount,date,statement_closes_on")
       .in(
         "id",
         rows.map((track) => track.transaction_id),
@@ -127,7 +127,9 @@ export async function getDashboardReservations() {
               date: tx.date,
               amount: Number(tx.amount),
               funded: amountByTrack.get(track.id) ?? 0,
-              assignedClose: track.assigned_closes_on,
+              // El corte elegido a mano vive en la compra; el track solo lo
+              // refleja para el SQL que ya lo leía.
+              assignedClose: tx.statement_closes_on,
             },
           ]
         : [];

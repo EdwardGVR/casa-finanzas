@@ -2037,6 +2037,7 @@ export type Database = {
       transactions: {
         Row: {
           staged_at_creation: boolean;
+          statement_closes_on: string | null;
           split_plan: Json | null;
           split_source: string | null;
           split_member: number | null;
@@ -2067,6 +2068,7 @@ export type Database = {
         };
         Insert: {
           staged_at_creation?: boolean;
+          statement_closes_on?: string | null;
           split_plan?: Json | null;
           split_source?: string | null;
           split_member?: number | null;
@@ -2097,6 +2099,7 @@ export type Database = {
         };
         Update: {
           staged_at_creation?: boolean;
+          statement_closes_on?: string | null;
           split_plan?: Json | null;
           split_source?: string | null;
           split_member?: number | null;

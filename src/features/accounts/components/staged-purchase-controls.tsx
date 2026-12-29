@@ -7,7 +7,6 @@ import {
   applyExistingPurchasePayment,
   confirmStagedPurchasePlan,
   saveStagedPurchasePlan,
-  setStagedPurchaseCut,
   setPurchaseStaged,
 } from "../card-actions";
 import type { TrackedPurchase, CardPaymentSummary } from "../queries";
@@ -122,20 +121,6 @@ export function StagedPurchaseControls({
             </p>
           )}
         </div>
-      )}
-      {track.staged && canTransact && (
-        <details>
-          <summary className="cursor-pointer text-sm font-medium">Ajustar corte de la compra</summary>
-          <ActionForm action={setStagedPurchaseCut} label="Guardar corte" className="mt-2 grid gap-2">
-            <input type="hidden" name="card_id" value={cardId} />
-            <input type="hidden" name="track_id" value={track.id} />
-            <label className="grid gap-1 text-sm">
-              Fecha de corte según el banco
-              <input key={track.assignedClose} type="date" name="closes_on" min={track.date} defaultValue={track.assignedClose ?? ""} className={input} />
-            </label>
-            <p className="text-muted-foreground text-xs">Deja la fecha vacía para volver al corte estimado.</p>
-          </ActionForm>
-        </details>
       )}
       {canTransact && (
         <ActionForm

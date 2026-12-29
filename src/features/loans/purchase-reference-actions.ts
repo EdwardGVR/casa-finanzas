@@ -10,7 +10,7 @@ import { decimalToCents } from "@/features/finance/balances";
 
 const uuid = z.string().uuid();
 const purchaseFields =
-  "id,description,purchase_place,purchase_items,date,amount,account:accounts!transactions_account_id_household_id_fkey(id,name,type,statement_closing_day,payment_due_day)" as const;
+  "id,description,purchase_place,purchase_items,date,amount,statement_closes_on,account:accounts!transactions_account_id_household_id_fkey(id,name,type,statement_closing_day,payment_due_day)" as const;
 
 export async function searchReferencePurchases(query: string) {
   const { supabase, profile, permissions } = await requireModule(
@@ -91,11 +91,13 @@ export async function loadPurchaseReferences(loanId: string) {
       !account.payment_due_day
     )
       return { ...row, schedule: null };
+    // El corte de la referencia manda; si no lo fijaste ahí, vale el que tenga
+    // la compra en la tarjeta, para no verla en dos cortes distintos.
     const dates = purchaseStatementDates(
       row.purchase.date,
       account.statement_closing_day,
       account.payment_due_day,
-      row.closes_on,
+      row.closes_on ?? row.purchase.statement_closes_on,
     );
     return {
       ...row,

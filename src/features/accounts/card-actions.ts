@@ -255,22 +255,29 @@ export async function applyExistingPurchasePayment(_: FormState, form: FormData)
   return { ok: "Pago existente aplicado a la compra." };
 }
 
-export async function setStagedPurchaseCut(_: FormState, form: FormData): Promise<FormState> {
+/**
+ * Lleva una compra al corte en que el banco la cobró, sin tocar su fecha.
+ *
+ * La fecha dice cuándo compraste; el corte, cuándo te lo cobran. Casi siempre
+ * el segundo se deduce del primero, pero cuando el banco se sale de esa regla
+ * la realidad es la del banco.
+ */
+export async function setPurchaseCut(_: FormState, form: FormData): Promise<FormState> {
   const { supabase } = await requireModule("accounts", "edit");
   await requireModule("transactions", "edit");
   const parsed = z.object({
     card_id: accountIdSchema,
-    track_id: accountIdSchema,
+    transaction_id: accountIdSchema,
     closes_on: z.union([z.literal(""), z.string().date()]),
   }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: "Revisa la fecha de corte." };
-  const { card_id, track_id, closes_on } = parsed.data;
-  const { error } = await supabase.rpc("set_staged_purchase_cut", {
-    p_track_id: track_id, p_closes_on: closes_on || null,
+  const { card_id, transaction_id, closes_on } = parsed.data;
+  const { error } = await supabase.rpc("set_purchase_cut", {
+    p_transaction: transaction_id, p_closes_on: closes_on || null,
   });
   if (error) return { error: error.message };
   refresh(card_id);
-  return { ok: closes_on ? "Corte de la compra actualizado." : "Corte estimado restaurado." };
+  return { ok: closes_on ? "Compra movida de corte." : "La compra vuelve al corte que le toca por fecha." };
 }
 
 export async function saveStagedPurchasePlan(_: FormState, form: FormData): Promise<FormState> {

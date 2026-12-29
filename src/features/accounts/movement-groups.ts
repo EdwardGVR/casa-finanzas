@@ -3,7 +3,12 @@ import { statementCloseFor } from "../finance/statement-label";
 
 export type GroupMode = "day" | "month" | "statement";
 
-type Movement = { date: string; type: string; amount: number };
+type Movement = {
+  date: string;
+  type: string;
+  amount: number;
+  statement_closes_on?: string | null;
+};
 
 const MONTHS = [
   "Enero",
@@ -39,6 +44,9 @@ export function monthLabel(key: string) {
  * Agrupa los movimientos por día, por mes o por corte de la tarjeta. Las
  * transferencias no suman a gastos ni a ingresos: mueven dinero entre cuentas
  * propias y contarlas inflaría el resumen del grupo.
+ *
+ * Por corte manda el que se haya elegido a mano: si el banco cobró una compra
+ * en el corte siguiente al que le tocaba, aquí aparece donde el banco la puso.
  */
 export function groupMovements<T extends Movement>(
   items: T[],
@@ -52,7 +60,9 @@ export function groupMovements<T extends Movement>(
         ? item.date
         : mode === "month"
           ? item.date.slice(0, 7)
-          : (closingDay ? statementCloseFor(item.date, closingDay) : null) ?? item.date;
+          : item.statement_closes_on ??
+            (closingDay ? statementCloseFor(item.date, closingDay) : null) ??
+            item.date;
     const group = groups.get(key) ?? { key, items: [], expense: 0, income: 0 };
     group.items.push(item);
     if (item.type === "expense") group.expense += cents(item.amount);

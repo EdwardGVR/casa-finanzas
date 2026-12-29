@@ -11,6 +11,7 @@ import {
   untrackPurchase,
 } from "../card-actions";
 import { StagedPurchaseControls } from "./staged-purchase-controls";
+import { PurchaseCutControl } from "./purchase-cut-control";
 import { PurchaseFundingControls } from "./purchase-funding-controls";
 import { CycleDatesForm, type CycleOverride } from "./cycle-dates-form";
 import { fundingRemaining, fundingState, groupByStatement } from "../funding";
@@ -184,6 +185,22 @@ export function CardTrackedPurchases({
       setOptions((current) => [...current, ...rows]);
       setCut(rows[0].due.close);
     });
+  }
+
+  // Mover una compra de corte la saca de un grupo y la mete en otro: la lista
+  // local se actualiza sola para no tener que recargar los tramos cargados.
+  function moved(id: string, closesOn: string | null) {
+    setOptions((current) =>
+      current.map((option) =>
+        option.id === id
+          ? {
+              ...option,
+              moved: Boolean(closesOn),
+              due: { ...option.due, close: closesOn ?? option.due.close },
+            }
+          : option,
+      ),
+    );
   }
 
   const open = tracked.filter((t) => t.paid < t.amount);
@@ -374,7 +391,9 @@ export function CardTrackedPurchases({
                   <LooseCharge
                     key={row.loose.id}
                     cardId={cardId}
+                    closingDay={closingDay}
                     charge={row.loose}
+                    onMoved={moved}
                     fundingAccount={fundingAccount}
                     available={fundingAvailable}
                     accounts={paymentAccounts}
@@ -386,6 +405,7 @@ export function CardTrackedPurchases({
                     key={row.track!.id}
                     track={row.track!}
                     cardId={cardId}
+                    closingDay={closingDay}
                     fundingAccount={fundingAccount}
                     fundingAvailable={fundingAvailable}
                     paymentAccounts={paymentAccounts}
@@ -405,6 +425,7 @@ export function CardTrackedPurchases({
 function TrackedArticle({
   track: t,
   cardId,
+  closingDay,
   fundingAccount,
   fundingAvailable,
   paymentAccounts,
@@ -415,6 +436,7 @@ function TrackedArticle({
 }: {
   track: TrackedPurchase;
   cardId: string;
+  closingDay: number;
   fundingAccount: { id: string; name: string } | null;
   fundingAvailable: number;
   paymentAccounts: { id: string; name: string; type?: string }[];
@@ -433,8 +455,21 @@ function TrackedArticle({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="truncate font-medium">{t.description || "Compra"}</h3>
-          <p className="text-muted-foreground text-xs">{t.date}</p>
+          <p className="text-muted-foreground text-xs">
+            {t.date}
+            {t.moved && " · movida de corte"}
+          </p>
         </div>
+        {editable && canTransact && (
+          <PurchaseCutControl
+            cardId={cardId}
+            transactionId={t.transactionId}
+            description={t.description}
+            date={t.date}
+            closingDay={closingDay}
+            assignedClose={t.assignedClose}
+          />
+        )}
         <p className="text-right">
           <span className="block text-lg font-semibold tabular-nums">
             {formatUSD(t.amount)}
@@ -533,15 +568,19 @@ function TrackedArticle({
 // hacerlo pasa a seguirse solo.
 function LooseCharge({
   cardId,
+  closingDay,
   charge,
   fundingAccount,
   available,
   accounts,
   today,
   editable,
+  onMoved,
 }: {
   cardId: string;
+  closingDay: number;
   charge: PurchaseOption;
+  onMoved: (id: string, closesOn: string | null) => void;
   fundingAccount: { id: string; name: string } | null;
   available: number;
   accounts: { id: string; name: string; type?: string }[];
@@ -554,12 +593,26 @@ function LooseCharge({
         <p className="truncate text-sm font-medium">
           {charge.description || "Compra"}
         </p>
-        <p className="text-muted-foreground text-xs">{charge.date}</p>
+        <p className="text-muted-foreground text-xs">
+          {charge.date}
+          {charge.moved && " · movida de corte"}
+        </p>
       </div>
       <div className="flex items-center gap-3">
         <span className="text-sm font-semibold tabular-nums">
           {formatUSD(charge.amount)}
         </span>
+        {editable && (
+          <PurchaseCutControl
+            cardId={cardId}
+            transactionId={charge.id}
+            description={charge.description}
+            date={charge.date}
+            closingDay={closingDay}
+            assignedClose={charge.moved ? charge.due.expected : null}
+            onMoved={(closesOn) => onMoved(charge.id, closesOn)}
+          />
+        )}
         <PurchaseFundingControls
           cardId={cardId}
           purchase={{

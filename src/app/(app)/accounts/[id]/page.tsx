@@ -69,6 +69,7 @@ export default async function AccountPage({
       categories={historyCategories}
       closingDay={account.statement_closing_day}
       from={historyFrom}
+      editable={canTransact && canEdit && account.type === "credit_card"}
     />
   );
   if (card && statement)

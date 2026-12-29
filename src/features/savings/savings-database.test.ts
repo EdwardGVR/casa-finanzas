@@ -122,15 +122,22 @@ it("consolida avisos de tarjeta por corte, aplica la fecha del banco y suprime u
     expect(await checkAt("2026-12-07")).toEqual(["cut"]);
     expect(await checkAt("2026-12-18")).toEqual(["due:2026-12-25:7"]);
     expect(await checkAt("2026-12-18")).toEqual(["due:2026-12-25:7"]);
-    const tracks = (await db.query<{ id: string }>(
-      "select id from card_purchase_tracks where card_id=$1 order by id", [card.id],
+    // Mover las compras de corte las lleva al aviso del corte siguiente, y el
+    // espejo de `assigned_closes_on` es lo que lo hace llegar hasta aquí.
+    const tracks = (await db.query<{ id: string; transaction_id: string }>(
+      "select id,transaction_id from card_purchase_tracks where card_id=$1 order by id", [card.id],
     )).rows;
     for (const track of tracks)
-      await db.query("select set_staged_purchase_cut($1,'2027-01-07')", [track.id]);
+      await db.query("select set_purchase_cut($1,'2027-01-07')", [track.transaction_id]);
+    expect(
+      (await db.query<{ assigned_closes_on: string | null }>(
+        "select assigned_closes_on from card_purchase_tracks where card_id=$1", [card.id],
+      )).rows.every((row) => row.assigned_closes_on !== null),
+    ).toBe(true);
     expect(await checkAt("2026-12-18")).toEqual([]);
     expect(await checkAt("2027-01-07")).toEqual(["cut"]);
     for (const track of tracks)
-      await db.query("select set_staged_purchase_cut($1,null)", [track.id]);
+      await db.query("select set_purchase_cut($1,null)", [track.transaction_id]);
     const { rows: [statement] } = await db.query<{ id: string }>(
       "select upsert_card_statement(gen_random_uuid(),$1,'2026-12-07','2026-12-27',50) id", [card.id],
     );
@@ -1483,4 +1490,58 @@ describe("compras de la tarjeta prestadas a alguien", () => {
       await db.exec("rollback");
     }
   });
+});
+
+it("mueve una compra de corte sin tocar su fecha, y solo a cortes posibles", async () => {
+  await db.exec("begin");
+  try {
+    const { rows: [card] } = await db.query<{ id: string }>(
+      `insert into accounts(household_id,created_by,name,type,credit_limit,statement_closing_day,payment_due_day)
+       values ($1,$2,'Tarjeta de cortes','credit_card',500,6,28) returning id`, [home, user],
+    );
+    const { rows: [bank] } = await db.query<{ id: string }>(
+      "insert into accounts(household_id,created_by,name,type) values ($1,$2,'Cuenta corriente','checking') returning id",
+      [home, user],
+    );
+    const { rows: [purchase] } = await db.query<{ id: string }>(
+      `insert into transactions(household_id,created_by,type,amount,date,account_id,category_id)
+       select $1,$2,'expense',40,'2026-11-05',$3,c.id from categories c
+       where c.household_id=$1 and c.type='expense' limit 1 returning id`,
+      [home, user, card.id],
+    );
+
+    await db.query("select set_purchase_cut($1,'2026-12-06')", [purchase.id]);
+    expect((await db.query(
+      "select date::text, statement_closes_on::text from transactions where id=$1", [purchase.id],
+    )).rows).toEqual([{ date: "2026-11-05", statement_closes_on: "2026-12-06" }]);
+
+    // Un error aborta la transacción: cada intento fallido va en su savepoint.
+    const rejects = async (tx: string, close: string, message: RegExp) => {
+      await db.exec("savepoint intento");
+      await expect(
+        db.query("select set_purchase_cut($1,$2)", [tx, close]),
+      ).rejects.toThrow(message);
+      await db.exec("rollback to savepoint intento");
+    };
+    // Hacia atrás no: la compra no existía cuando ese corte cerró.
+    await rejects(purchase.id, "2026-10-06", /posterior a la compra/);
+    // Ni a una fecha que no es corte de esta tarjeta.
+    await rejects(purchase.id, "2026-12-10", /posterior a la compra/);
+
+    // Solo compras de tarjeta de crédito.
+    const { rows: [gasto] } = await db.query<{ id: string }>(
+      `insert into transactions(household_id,created_by,type,amount,date,account_id,category_id)
+       select $1,$2,'expense',10,'2026-11-05',$3,c.id from categories c
+       where c.household_id=$1 and c.type='expense' limit 1 returning id`,
+      [home, user, bank.id],
+    );
+    await rejects(gasto.id, "2026-12-06", /tarjeta de crédito/);
+
+    await db.query("select set_purchase_cut($1,null)", [purchase.id]);
+    expect((await db.query(
+      "select statement_closes_on from transactions where id=$1", [purchase.id],
+    )).rows).toEqual([{ statement_closes_on: null }]);
+  } finally {
+    await db.exec("rollback");
+  }
 });

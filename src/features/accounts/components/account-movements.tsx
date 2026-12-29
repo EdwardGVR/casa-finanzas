@@ -10,6 +10,7 @@ import { loadAccountMovements } from "../movement-actions";
 import { useStatementLabelFormat } from "@/lib/theme/use-statement-label";
 import { formatUSD } from "@/lib/format";
 import { groupMovements, monthLabel, type GroupMode } from "../movement-groups";
+import { PurchaseCutControl } from "./purchase-cut-control";
 export type { Movement } from "../movement-columns";
 import type { Movement } from "../movement-columns";
 
@@ -62,6 +63,7 @@ export function AccountMovements({
   categories,
   closingDay,
   from,
+  editable = false,
 }: {
   accountId: string;
   items: Movement[];
@@ -69,6 +71,8 @@ export function AccountMovements({
   closingDay: number | null;
   /** Desde cuándo está cargado el historial; null si se cargó entero. */
   from: string | null;
+  /** Si se pueden mover compras de corte: solo en tarjetas, con permiso. */
+  editable?: boolean;
 }) {
   const [mode, setMode] = useState<GroupMode>(
     closingDay ? "statement" : "month",
@@ -96,6 +100,23 @@ export function AccountMovements({
       setEmptyRuns(rows.length ? 0 : emptyRuns + 1);
       if (rows.length) setLoaded((current) => [...current, ...rows]);
     });
+  }
+
+  // El corte se ajusta donde se detecta el desfase: comparando el corte con el
+  // estado del banco. Fuera de esa vista el botón solo sería ruido.
+  const movable = (item: Movement) =>
+    editable &&
+    mode === "statement" &&
+    Boolean(closingDay) &&
+    item.type === "expense" &&
+    item.status === "posted";
+
+  function moved(id: string, closesOn: string | null) {
+    setLoaded((current) =>
+      current.map((item) =>
+        item.id === id ? { ...item, statement_closes_on: closesOn } : item,
+      ),
+    );
   }
 
   const byId = new Map(categories.map((category) => [category.id, category]));
@@ -167,10 +188,10 @@ export function AccountMovements({
                 ? byId.get(item.category_id)
                 : undefined;
               return (
-                <li key={item.id}>
+                <li key={item.id} className="flex items-center">
                   <Link
                     href={`/transactions/${item.id}`}
-                    className="hover:bg-muted/50 flex items-center justify-between gap-3 px-4 py-3 text-sm"
+                    className="hover:bg-muted/50 flex min-w-0 flex-1 items-center justify-between gap-3 px-4 py-3 text-sm"
                   >
                     <span className="min-w-0">
                       <span className="block truncate font-medium">
@@ -201,6 +222,7 @@ export function AccountMovements({
                         )}
                         {item.date}
                         {item.status === "pending" && "· Pendiente"}
+                        {item.statement_closes_on && "· Movida de corte"}
                       </span>
                     </span>
                     <strong className={`shrink-0 tabular-nums ${tone.amount}`}>
@@ -208,6 +230,19 @@ export function AccountMovements({
                       {formatUSD(Number(item.amount))}
                     </strong>
                   </Link>
+                  {movable(item) && (
+                    <span className="pr-2">
+                      <PurchaseCutControl
+                        cardId={accountId}
+                        transactionId={item.id}
+                        description={item.description}
+                        date={item.date}
+                        closingDay={closingDay!}
+                        assignedClose={item.statement_closes_on}
+                        onMoved={(closesOn) => moved(item.id, closesOn)}
+                      />
+                    </span>
+                  )}
                 </li>
               );
             })}

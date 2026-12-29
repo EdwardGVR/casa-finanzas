@@ -1,14 +1,9 @@
 import "server-only";
 import { requireModule } from "@/features/permissions/queries";
 import { canAccess } from "@/features/permissions/modules";
-import {
-  cardStatementCycle,
-  purchaseStatementDates,
-} from "@/features/finance/card-cycle";
-import {
-  statementCycleFor,
-  type CycleDates,
-} from "@/features/finance/statement-label";
+import { cardStatementCycle } from "@/features/finance/card-cycle";
+import { purchaseCycle } from "@/features/finance/purchase-cut";
+import { type CycleDates } from "@/features/finance/statement-label";
 import { signCardImages } from "./card-image";
 import { todayInTimeZone } from "@/features/recurring/processing";
 import { initialFrom } from "./movement-window";
@@ -57,6 +52,8 @@ export type TrackedPurchase = {
   }[];
   loan: { lent: number; recovered: number; people: string[] } | null;
   assignedClose: string | null;
+  /** Si su corte se eligió a mano en vez de deducirse de la fecha. */
+  moved: boolean;
   due: {
     date: string;
     bank: boolean;
@@ -329,19 +326,6 @@ export async function getAccount(id: string) {
       dueOn: row.due_on,
       note: row.note,
     }));
-    // Un corte reasignado a mano también sigue la fecha real de su ciclo.
-    const byExpected = (expected: string) => {
-      const match = cycleDates.find(
-        (item) => item.expectedClosesOn === expected,
-      );
-      return match
-        ? {
-            closesOn: match.closesOn,
-            dueOn: match.dueOn,
-            expectedClosesOn: expected,
-          }
-        : { closesOn: expected, dueOn: null, expectedClosesOn: expected };
-    };
     // El período también empieza donde terminó de verdad el ciclo anterior.
     const adjust = <
       T extends { startsOn: string; closesOn: string; dueOn: string },
@@ -564,7 +548,7 @@ export async function getAccount(id: string) {
           .eq("card_id", id),
         supabase
           .from("transactions")
-          .select("id,description,amount,date")
+          .select("id,description,amount,date,statement_closes_on")
           .eq("account_id", id)
           .eq("type", "expense")
           .eq("status", "posted")
@@ -586,7 +570,7 @@ export async function getAccount(id: string) {
         tracks.data.length
           ? supabase
               .from("transactions")
-              .select("id,description,amount,date")
+              .select("id,description,amount,date,statement_closes_on")
               .in(
                 "id",
                 tracks.data.map((t) => t.transaction_id),
@@ -632,25 +616,17 @@ export async function getAccount(id: string) {
             .filter((l) => l.track_id === t.id)
             .reduce((sum, l) => sum + Math.round(Number(l.amount) * 100), 0) /
           100;
-        const dates = purchaseStatementDates(
-          tx.date,
-          account.statement_closing_day!,
-          account.payment_due_day!,
-          t.assigned_closes_on,
-        );
-        // Si el banco movió ese corte, su fecha real manda sobre la calculada.
-        const cycle = t.assigned_closes_on
-          ? byExpected(t.assigned_closes_on)
-          : statementCycleFor(
-              tx.date,
-              account.statement_closing_day!,
-              cycleDates,
-            );
-        if (cycle) {
-          dates.close = cycle.closesOn;
-          if (cycle.dueOn) dates.due = cycle.dueOn;
-        }
-        const exact = statements.find((item) => item.closesOn === dates.close);
+        // El corte que el banco le dio manda sobre el que toca por fecha, y la
+        // fecha real del ciclo sobre la calculada.
+        const cycle = purchaseCycle({
+          date: tx.date,
+          closingDay: account.statement_closing_day!,
+          paymentDay: account.payment_due_day!,
+          assignedClose: tx.statement_closes_on,
+          cycles: cycleDates,
+          statements,
+        });
+        const exact = statements.find((item) => item.closesOn === cycle.close);
         const applied = (links.data ?? [])
           .filter((item) => item.track_id === t.id)
           .map((item) => ({
@@ -681,13 +657,14 @@ export async function getAccount(id: string) {
             funded,
             funding,
             applied,
-            assignedClose: t.assigned_closes_on,
+            assignedClose: tx.statement_closes_on,
+            moved: cycle.moved,
             loan: loans[tx.id] ?? null,
             due: {
-              date: exact?.dueOn ?? dates.due,
-              bank: Boolean(exact),
-              close: dates.close,
-              expected: cycle?.expectedClosesOn ?? dates.close,
+              date: cycle.due,
+              bank: cycle.bank,
+              close: cycle.close,
+              expected: cycle.expected,
               settled: exact?.status === "settled",
             },
             plans: (planned.data ?? []).filter(

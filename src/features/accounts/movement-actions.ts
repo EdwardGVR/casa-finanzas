@@ -73,7 +73,7 @@ export async function loadCardPurchases(
   const [rows, tracks, cycles, statements] = await Promise.all([
     supabase
       .from("transactions")
-      .select("id,description,amount,date")
+      .select("id,description,amount,date,statement_closes_on")
       .eq("account_id", card)
       .eq("type", "expense")
       .eq("status", "posted")

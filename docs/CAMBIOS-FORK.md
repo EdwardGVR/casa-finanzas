@@ -111,7 +111,7 @@ Ahora aparece en un bloque monoespaciado seleccionable, con el botón de copiar 
 
 ## 4. Funcionalidad añadida en este fork
 
-Seis cambios, por si interesan aguas arriba: cinco de funcionalidad y uno de apariencia.
+Nueve cambios, por si interesan aguas arriba: ocho de funcionalidad y uno de apariencia.
 
 ### 4.1 Reservas: apartar dinero sin pagarle al banco (`95c833e`, `3e9d097`)
 
@@ -210,6 +210,22 @@ Ahora un corte cuya fecha de pago ya pasó se marca como **cerrado** —en el se
 Deliberadamente **no dice «pagado»**: eso solo lo sabe el estado del banco, y la mayoría de los cortes históricos no lo tienen registrado. Dice lo único que consta, que venció.
 
 La misma regla rige en Inicio: `summarizeReservations` descarta las compras de un corte vencido igual que ya descartaba las de un corte saldado, y las quita también de los totales, porque un resumen que no cuadre con su propia lista es peor que no tenerlo. El criterio es uno solo, en la función pura, y por eso las dos pantallas no pueden separarse.
+
+### 4.9 Una compra se puede mover al corte en que el banco la cobró (`PENDIENTE`)
+
+A qué corte pertenece una compra se deducía siempre de su fecha, y casi siempre acierta. Pero los bancos no siempre respetan su propio día de corte: un cargo del 5 de noviembre con cierre el 6 puede aparecer en el estado del mes siguiente. La única salida era **cambiarle la fecha a la compra**, que falsea el gasto del mes, el saldo de ese día y cualquier informe para arreglar una columna.
+
+Ahora el corte es un dato propio del movimiento. `transactions.statement_closes_on` guarda el corte elegido a mano —el cierre esperado, el del día fijo— y manda sobre el calculado; vacío, se calcula como siempre. La fecha de la compra no se toca.
+
+Se mueve desde dos sitios, con el mismo botón: la lista de **Movimientos** agrupada por **Corte**, que es donde se detecta el desfase comparando con el banco, y cada cargo de **Reservas**, que es donde importa el monto. La compra movida se marca con *movida de corte*.
+
+Tres decisiones que vale la pena explicar:
+
+- **Solo hacia adelante.** `set_purchase_cut` rechaza un corte anterior a la compra y uno que no sea cierre real de esa tarjeta. Un banco puede retrasar un cobro, no cobrarlo antes de que la compra existiera.
+- **No cambia lo que debes.** El monto de un corte sale de `bank_cash_due`, el estado que registras del banco. Mover una compra cambia dónde se agrupa y cuánto hay que reservar, nada más.
+- **Un solo criterio.** El corte se resolvía por separado en cuatro sitios —la lista de movimientos, las compras por reservar, las que ya sigues e Inicio— y uno de ellos, el agrupado de movimientos, ni siquiera miraba los ajustes que ya existían. Ahora los cuatro pasan por `purchaseCycle` en `src/features/finance/purchase-cut.ts`.
+
+El mecanismo anterior, `card_purchase_tracks.assigned_closes_on`, existía pero estaba encerrado: solo compras *staged* y solo las que ya seguías. Esa columna sigue ahí como espejo —la escribe un trigger desde `transactions`— para que las funciones SQL que ya la leían (abonos programados, reservas, avisos de corte) no tuvieran que reescribirse. La fuente de verdad es una sola. `set_staged_purchase_cut` desaparece en favor de `set_purchase_cut`, que recibe la transacción en vez del seguimiento.
 
 ---
 

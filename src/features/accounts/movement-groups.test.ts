@@ -36,6 +36,36 @@ describe("agrupación de movimientos", () => {
     expect(noviembre).toMatchObject({ expense: 5.25, income: 0 });
   });
 
+  it("por corte: una compra movida a mano cuenta en el corte elegido", () => {
+    const movida = {
+      date: "2026-12-02",
+      type: "expense",
+      amount: 30,
+      statement_closes_on: "2027-01-06",
+    };
+    const groups = groupMovements([...items, movida], "statement", 6);
+    expect(groups[0]).toMatchObject({ key: "2027-01-06", expense: 40 });
+    expect(groups[1]).toMatchObject({ key: "2026-12-06", expense: 25.75 });
+  });
+
+  it("el corte elegido no afecta a agrupar por día ni por mes", () => {
+    const movida = {
+      date: "2026-12-02",
+      type: "expense",
+      amount: 30,
+      statement_closes_on: "2027-01-06",
+    };
+    const meses = groupMovements([...items, movida], "month");
+    // Sigue siendo un gasto de diciembre: moverla de corte no cambia cuándo se
+    // compró, y el mes se sigue contando por la fecha.
+    expect(meses[0].key).toBe("2026-12");
+    expect(meses[0].items).toContain(movida);
+    const dias = groupMovements([...items, movida], "day");
+    expect(dias.find((group) => group.key === "2026-12-02")?.items).toContain(
+      movida,
+    );
+  });
+
   it("sin día de corte, agrupar por corte cae de vuelta en el día", () => {
     expect(groupMovements(items, "statement", null).map((g) => g.key)).toEqual([
       "2026-12-07",

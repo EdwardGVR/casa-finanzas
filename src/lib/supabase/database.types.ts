@@ -228,7 +228,7 @@ type Overrides = {
   confirm_staged_purchase_plan: { Args: { p_id: string; p_paid_on: string }; Returns: string };
 
   set_card_purchase_staged: { Args: { p_transaction_id: string; p_staged: boolean }; Returns: string | null };
-  set_staged_purchase_cut: { Args: { p_track_id: string; p_closes_on: string | null }; Returns: undefined };
+  set_purchase_cut: { Args: { p_transaction: string; p_closes_on: string | null }; Returns: undefined };
   staged_purchase_totals: { Args: Record<never, never>; Returns: Record<string, number> };
   assign_existing_card_payment_to_purchase: { Args: { p_track_id: string; p_payment_id: string; p_amount: number }; Returns: undefined };
   save_loan_purchase_reference: {

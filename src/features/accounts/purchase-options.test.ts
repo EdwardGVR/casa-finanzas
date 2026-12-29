@@ -7,6 +7,7 @@ const row = (
     description: string;
     amount: number;
     date: string;
+    statement_closes_on: string | null;
   }> = {},
 ) => ({
   id: "tx",
@@ -67,6 +68,21 @@ describe("purchaseOptions", () => {
     const loan = { lent: 40, recovered: 10, people: ["Ana"] };
     expect(run({ loans: { tx: loan } })[0]?.loan).toEqual(loan);
     expect(run()[0]?.loan).toBeNull();
+  });
+
+  it("el corte elegido a mano manda sobre el que toca por fecha", () => {
+    const [option] = run({
+      rows: [row({ date: "2026-11-05", statement_closes_on: "2026-12-06" })],
+    });
+    expect(option).toMatchObject({
+      date: "2026-11-05",
+      moved: true,
+      due: { close: "2026-12-06", expected: "2026-12-06", date: "2026-12-28" },
+    });
+  });
+
+  it("sin corte elegido, la compra no se marca como movida", () => {
+    expect(run()[0]?.moved).toBe(false);
   });
 
   it("convierte el monto venga como venga de la base", () => {
