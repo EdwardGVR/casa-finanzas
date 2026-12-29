@@ -2,7 +2,7 @@
 
 Android 9 o posterior. Instala la APK firmada desde Movimientos → Conectar, genera una clave Android, vincula y activa los canales. Las notificaciones de Wallet y Mensajes de Google deben contener el texto y llegar individualmente. Algunas versiones de Android limitan el acceso de aplicaciones instaladas desde archivos. No se requiere acceso al historial de SMS.
 
-La aplicación descarta los paquetes ajenos, resúmenes y mensajes incompatibles. Envía por HTTPS los campos extraídos al dominio de producción de Quipu. El permiso del sistema da acceso amplio a notificaciones. Android Keystore protege la clave local. La pantalla indica el último resultado cuando vuelves a abrirla. No hay cola sin conexión. Revoca la clave desde Quipu y el permiso en Android para desconectar.
+La pantalla de vinculación trae la dirección de Quipu ya puesta y solo hay que cambiarla si mueves el sitio de dominio; se guarda al vincular y el valor por defecto es `DEFAULT_HOST` en `src/Alerts.kt`. La aplicación descarta los paquetes ajenos, resúmenes y mensajes incompatibles. Envía por HTTPS los campos extraídos a esa dirección. El permiso del sistema da acceso amplio a notificaciones. Android Keystore protege la clave local. La pantalla indica el último resultado cuando vuelves a abrirla. No hay cola sin conexión. Revoca la clave desde Quipu y el permiso en Android para desconectar.
 
 ## Compilar en Linux
 

@@ -14,9 +14,10 @@ import javax.crypto.*
 import javax.crypto.spec.GCMParameterSpec
 import javax.net.ssl.HttpsURLConnection
 
-const val HOST="https://casa-finanzas-sigma.vercel.app"
+const val DEFAULT_HOST="https://casa-finanzas-sigma.vercel.app"
 val worker=Executors.newSingleThreadExecutor()
 val Context.prefs get()=getSharedPreferences("companion",Context.MODE_PRIVATE)
+val Context.host:String get()=prefs.getString("host",DEFAULT_HOST)!!
 private const val alias="quipu-android"
 private fun secret():SecretKey {
     val ks=KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
@@ -35,8 +36,8 @@ private fun openKey(value:String)=Cipher.getInstance("AES/GCM/NoPadding").run {
     init(Cipher.DECRYPT_MODE,secret(),GCMParameterSpec(128,bytes,0,12))
     String(doFinal(bytes,12,bytes.size-12),Charsets.UTF_8)
 }
-fun send(key:String,source:String,text:String):Int {
-    val conn=URL("$HOST/api/captures").openConnection() as HttpsURLConnection
+fun send(host:String,key:String,source:String,text:String):Int {
+    val conn=URL("$host/api/captures").openConnection() as HttpsURLConnection
     return try {
         conn.instanceFollowRedirects=false
         conn.connectTimeout=10000
@@ -70,7 +71,7 @@ class Alerts:NotificationListenerService(){
         val ctx=applicationContext
         worker.execute {
             if(ctx.prefs.getString("key",null)!=saved || !ctx.prefs.getBoolean(source,false))return@execute
-            val status=runCatching{send(openKey(saved),source,filtered)}.getOrDefault(0)
+            val status=runCatching{send(ctx.host,openKey(saved),source,filtered)}.getOrDefault(0)
             if(ctx.prefs.getString("key",null)!=saved)return@execute
             val result=when(status){
                 204 -> "Recibido o repetido"

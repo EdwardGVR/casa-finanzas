@@ -56,7 +56,14 @@ class Main:Activity(){
         label("Los avisos llegan a Movimientos para tu revisión. Solo al confirmar se actualizan los saldos.")
         if(!prefs.contains("key")){
             label("1   Vincula este Android",20)
-            label("En Quipu abre Movimientos → Conectar → Android. Genera y pega la clave privada.")
+            label("En Quipu abre Movimientos → Conectar → Android. Genera y pega la clave privada. Cambia la dirección solo si tu Quipu no está en el sitio de siempre.")
+            val site=EditText(this).apply{
+                hint="Dirección de Quipu"
+                setText(prefs.getString("host",DEFAULT_HOST))
+                inputType=17
+                isSingleLine=true
+                panel.addView(this)
+            }
             val field=EditText(this).apply{
                 hint="Clave de Android"
                 inputType=129
@@ -67,21 +74,24 @@ class Main:Activity(){
             val msg=label("")
             lateinit var link:Button
             link=button("Probar y vincular"){
+                val host=site.text.toString().trim().trimEnd('/')
                 val key=field.text.toString().trim()
-                if(!Regex("[a-f0-9]{64}").matches(key))msg.text="Revisa la clave de Android."
+                if(!Regex("""https://[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?""").matches(host))
+                    msg.text="Revisa la dirección de Quipu. Debe empezar por https://"
+                else if(!Regex("[a-f0-9]{64}").matches(key))msg.text="Revisa la clave de Android."
                 else {
                     link.isEnabled=false
                     msg.text="Verificando…"
                     worker.execute{
                         val result=runCatching{
-                            val code=send(key,"wallet","QUIPU_CHECK")
+                            val code=send(host,key,"wallet","QUIPU_CHECK")
                             if(code!=204)error("HTTP $code")
                             seal(key)
                         }
                         runOnUiThread{
                             link.isEnabled=true
                             result.onSuccess{
-                                prefs.edit().putString("key",it).apply()
+                                prefs.edit().putString("key",it).putString("host",host).apply()
                                 field.setText("")
                                 render()
                             }.onFailure{msg.text=when(it.message){
@@ -96,6 +106,7 @@ class Main:Activity(){
             }
         }else{
             label("Dispositivo vinculado",20)
+            label("Envía a "+host.removePrefix("https://"))
             label("Android permite acceder a todas las notificaciones. Quipu filtra localmente las de Wallet y Mensajes de Google y envía solo datos de operaciones compatibles. No lee tu historial.")
             for((id,name) in listOf("wallet" to "Google Wallet","sms" to "SMS bancarios")){
                 panel.addView(Switch(this).apply{
@@ -108,7 +119,7 @@ class Main:Activity(){
             }
             access=button("Permitir notificaciones"){startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}
             status=label("")
-            button("Abrir Movimientos"){startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse("$HOST/transactions")))}
+            button("Abrir Movimientos"){startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse("$host/transactions")))}
             button("Desvincular este teléfono"){
                 prefs.edit().clear().apply()
                 render()

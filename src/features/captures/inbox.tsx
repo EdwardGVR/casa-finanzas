@@ -175,14 +175,14 @@ function Connection({ channel }: { channel: "android" | "gmail" }) {
       ) : (
         <div className="space-y-2">
           <a
-            href="/quipu.apk?v=1.2"
+            href="/quipu.apk?v=1.3"
             download
             className="bg-primary text-primary-foreground inline-block rounded-lg px-3 py-2 font-medium"
           >
             Descargar Quipu Companion · Android 9+
           </a>
           <p>
-            Instala la APK y pega la clave de Android en «Probar y vincular».
+            Instala la APK y pega la clave de Android en «Probar y vincular». La dirección viene puesta; cámbiala solo si mueves Quipu de dominio.
             Activa Wallet o SMS y concede acceso a notificaciones.
           </p>
           <p>
