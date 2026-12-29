@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ChevronDown, ChevronUp, SlidersHorizontal } from "lucide-react";
+import { GripVertical, SlidersHorizontal } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -13,21 +13,26 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { DASHBOARD_SECTIONS, type DashboardSectionId } from "../sections";
-import { layoutRows, moveSection, type DashboardLayout } from "../layout";
+import { layoutRows, moveTo, type DashboardLayout } from "../layout";
 import { saveDashboardLayout } from "../actions";
 
 const titles = new Map(
   DASHBOARD_SECTIONS.map((section) => [section.id, section.title]),
 );
 
+const title = (id: DashboardSectionId) => titles.get(id) ?? id;
+
 export function DashboardLayoutDialog({ layout }: { layout: DashboardLayout }) {
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState(() => layoutRows(layout));
+  const [dragging, setDragging] = useState<DashboardSectionId | null>(null);
   const [saving, start] = useTransition();
+  const list = useRef<HTMLUListElement>(null);
 
   // Al abrir se descarta lo que se hubiera tocado sin guardar.
   function change(next: boolean) {
     if (next) setRows(layoutRows(layout));
+    setDragging(null);
     setOpen(next);
   }
 
@@ -37,6 +42,47 @@ export function DashboardLayoutDialog({ layout }: { layout: DashboardLayout }) {
         row.id === id ? { ...row, visible: !row.visible } : row,
       ),
     );
+  }
+
+  /** Qué fila hay a esa altura de la pantalla. */
+  function rowAt(y: number): DashboardSectionId | null {
+    const items = list.current?.querySelectorAll<HTMLLIElement>("li[data-id]");
+    for (const item of items ?? []) {
+      const box = item.getBoundingClientRect();
+      if (y >= box.top && y <= box.bottom)
+        return item.dataset.id as DashboardSectionId;
+    }
+    return null;
+  }
+
+  // Punteros y no arrastre HTML5: así también funciona con el dedo.
+  function grab(
+    event: React.PointerEvent<HTMLButtonElement>,
+    id: DashboardSectionId,
+  ) {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDragging(id);
+  }
+
+  function drag(event: React.PointerEvent<HTMLButtonElement>) {
+    if (!dragging) return;
+    const over = rowAt(event.clientY);
+    if (over && over !== dragging)
+      setRows((current) => moveTo(current, dragging, over));
+  }
+
+  /** Las flechas del teclado mueven igual, pasando la fila vecina. */
+  function keys(event: React.KeyboardEvent, id: DashboardSectionId) {
+    const step =
+      event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    setRows((current) => {
+      const neighbour =
+        current[current.findIndex((row) => row.id === id) + step];
+      return neighbour ? moveTo(current, id, neighbour.id) : current;
+    });
   }
 
   function save() {
@@ -59,21 +105,47 @@ export function DashboardLayoutDialog({ layout }: { layout: DashboardLayout }) {
   return (
     <Dialog open={open} onOpenChange={change}>
       <DialogTrigger asChild>
-        <Button type="button" size="sm" variant="outline">
-          <SlidersHorizontal aria-hidden /> Personalizar
+        <Button
+          type="button"
+          size="icon"
+          variant="outline"
+          title="Personalizar Inicio"
+          aria-label="Personalizar Inicio"
+        >
+          <SlidersHorizontal aria-hidden />
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[85svh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="pr-8">Tarjetas de Inicio</DialogTitle>
           <DialogDescription>
-            Elige cuáles ver y en qué orden. Solo cambia tu pantalla, no la de
-            los demás.
+            Elige cuáles ver y arrastra para ordenarlas. Solo cambia tu
+            pantalla, no la de los demás.
           </DialogDescription>
         </DialogHeader>
-        <ul className="divide-border divide-y">
-          {rows.map((row, index) => (
-            <li key={row.id} className="flex items-center gap-2 py-1.5">
+        <ul ref={list} className="divide-border divide-y">
+          {rows.map((row) => (
+            <li
+              key={row.id}
+              data-id={row.id}
+              className={`flex items-center gap-2 py-1.5 ${
+                dragging === row.id ? "bg-accent rounded-lg" : ""
+              }`}
+            >
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="text-muted-foreground cursor-grab touch-none"
+                aria-label={`Mover ${title(row.id)}`}
+                onPointerDown={(event) => grab(event, row.id)}
+                onPointerMove={drag}
+                onPointerUp={() => setDragging(null)}
+                onPointerCancel={() => setDragging(null)}
+                onKeyDown={(event) => keys(event, row.id)}
+              >
+                <GripVertical aria-hidden />
+              </Button>
               <label className="flex min-w-0 flex-1 items-center gap-3">
                 <input
                   type="checkbox"
@@ -84,29 +156,9 @@ export function DashboardLayoutDialog({ layout }: { layout: DashboardLayout }) {
                 <span
                   className={`min-w-0 flex-1 truncate text-sm ${row.visible ? "" : "text-muted-foreground"}`}
                 >
-                  {titles.get(row.id) ?? row.id}
+                  {title(row.id)}
                 </span>
               </label>
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                disabled={index === 0}
-                aria-label={`Subir ${titles.get(row.id) ?? row.id}`}
-                onClick={() => setRows((c) => moveSection(c, row.id, -1))}
-              >
-                <ChevronUp aria-hidden />
-              </Button>
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                disabled={index === rows.length - 1}
-                aria-label={`Bajar ${titles.get(row.id) ?? row.id}`}
-                onClick={() => setRows((c) => moveSection(c, row.id, 1))}
-              >
-                <ChevronDown aria-hidden />
-              </Button>
             </li>
           ))}
         </ul>

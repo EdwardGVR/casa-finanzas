@@ -46,16 +46,23 @@ export function layoutRows(layout: DashboardLayout = EMPTY_LAYOUT) {
   return visible.map((id) => ({ id, visible: !hidden.has(id) }));
 }
 
-/** Sube o baja una tarjeta una posición dentro de la lista completa. */
-export function moveSection(
-  rows: { id: DashboardSectionId; visible: boolean }[],
+export type LayoutRow = { id: DashboardSectionId; visible: boolean };
+
+/**
+ * Lleva una tarjeta al sitio que ocupa otra, arrastrando el resto.
+ *
+ * Mover es siempre esto, tanto al soltar la fila encima de otra como al
+ * pulsar las flechas del teclado, que pasan la vecina como destino.
+ */
+export function moveTo(
+  rows: LayoutRow[],
   id: DashboardSectionId,
-  direction: -1 | 1,
-) {
+  target: DashboardSectionId,
+): LayoutRow[] {
   const from = rows.findIndex((row) => row.id === id);
-  const to = from + direction;
-  if (from < 0 || to < 0 || to >= rows.length) return rows;
+  const to = rows.findIndex((row) => row.id === target);
+  if (from < 0 || to < 0 || from === to) return rows;
   const next = [...rows];
-  [next[from], next[to]] = [next[to], next[from]];
+  next.splice(to, 0, ...next.splice(from, 1));
   return next;
 }

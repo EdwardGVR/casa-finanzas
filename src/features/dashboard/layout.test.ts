@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  arrangeSections,
-  layoutRows,
-  moveSection,
-  parseLayout,
-} from "./layout";
+import { arrangeSections, layoutRows, moveTo, parseLayout } from "./layout";
 import { DASHBOARD_SECTION_IDS } from "./sections";
 
 describe("parseLayout", () => {
@@ -81,28 +76,37 @@ describe("layoutRows", () => {
   });
 });
 
-describe("moveSection", () => {
+describe("moveTo", () => {
   const rows = [
     { id: "resumen", visible: true },
     { id: "metas", visible: true },
     { id: "flujo", visible: false },
   ] as const;
 
-  it("intercambia con la vecina", () => {
-    expect(moveSection([...rows], "metas", -1).map((row) => row.id)).toEqual([
+  it("intercambia con la vecina, que es lo que hacen las flechas", () => {
+    expect(moveTo([...rows], "metas", "resumen").map((row) => row.id)).toEqual([
       "metas",
       "resumen",
       "flujo",
     ]);
-    expect(moveSection([...rows], "metas", 1).map((row) => row.id)).toEqual([
+    expect(moveTo([...rows], "metas", "flujo").map((row) => row.id)).toEqual([
       "resumen",
       "flujo",
       "metas",
     ]);
   });
 
-  it("en los extremos no hace nada", () => {
-    expect(moveSection([...rows], "resumen", -1)).toEqual([...rows]);
-    expect(moveSection([...rows], "flujo", 1)).toEqual([...rows]);
+  // Al arrastrar se salta filas: el resto corre, no se intercambia.
+  it("al saltar filas arrastra las de en medio", () => {
+    expect(moveTo([...rows], "flujo", "resumen").map((row) => row.id)).toEqual([
+      "flujo",
+      "resumen",
+      "metas",
+    ]);
+  });
+
+  it("soltar sobre sí misma o sobre algo que no está no cambia nada", () => {
+    expect(moveTo([...rows], "metas", "metas")).toEqual([...rows]);
+    expect(moveTo([...rows], "metas", "presupuestos")).toEqual([...rows]);
   });
 });
