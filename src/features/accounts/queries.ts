@@ -1,10 +1,18 @@
 import "server-only";
 import { requireModule } from "@/features/permissions/queries";
 import { canAccess } from "@/features/permissions/modules";
-import { cardStatementCycle, purchaseStatementDates } from "@/features/finance/card-cycle";
-import { statementCycleFor, type CycleDates } from "@/features/finance/statement-label";
+import {
+  cardStatementCycle,
+  purchaseStatementDates,
+} from "@/features/finance/card-cycle";
+import {
+  statementCycleFor,
+  type CycleDates,
+} from "@/features/finance/statement-label";
 import { signCardImages } from "./card-image";
 import { todayInTimeZone } from "@/features/recurring/processing";
+import { initialFrom } from "./movement-window";
+import { MOVEMENT_COLUMNS } from "./movement-columns";
 import type { Database } from "@/lib/supabase/database.types";
 import { accountIdSchema } from "./schemas";
 import { collectPages } from "../exports/format";
@@ -35,12 +43,32 @@ export type TrackedPurchase = {
   paid: number;
   staged: boolean;
   funded: number;
-  funding: { id: string; amount: number; date: string; accountId: string; transferId: string | null }[];
+  funding: {
+    id: string;
+    amount: number;
+    date: string;
+    accountId: string;
+    transferId: string | null;
+  }[];
   loan: { lent: number; recovered: number; people: string[] } | null;
   assignedClose: string | null;
-  due: { date: string; bank: boolean; close: string; expected: string; settled: boolean };
+  due: {
+    date: string;
+    bank: boolean;
+    close: string;
+    expected: string;
+    settled: boolean;
+  };
   applied: { paymentId: string; amount: number }[];
-  plans: Pick<Database["public"]["Tables"]["staged_purchase_plans"]["Row"], "id" | "account_id" | "planned_on" | "amount" | "fixed" | "automatic_transfer_id">[];
+  plans: Pick<
+    Database["public"]["Tables"]["staged_purchase_plans"]["Row"],
+    | "id"
+    | "account_id"
+    | "planned_on"
+    | "amount"
+    | "fixed"
+    | "automatic_transfer_id"
+  >[];
 };
 export type PurchaseOption = {
   id: string;
@@ -59,16 +87,22 @@ export type CardPaymentSummary = {
   allocations: { statementId: string; amount: number }[];
 };
 
-export async function getPurchasePaymentOptions(cardId: string, transactionId: string, date: string) {
+export async function getPurchasePaymentOptions(
+  cardId: string,
+  transactionId: string,
+  date: string,
+) {
   const { supabase, profile } = await requireModule("accounts", "edit");
   const [tracking, payments] = await Promise.all([
-    supabase.from("card_purchase_tracks")
+    supabase
+      .from("card_purchase_tracks")
       .select("id,staged")
       .eq("household_id", profile.household_id)
       .eq("card_id", cardId)
       .eq("transaction_id", transactionId)
       .maybeSingle(),
-    supabase.from("card_payments")
+    supabase
+      .from("card_payments")
       .select("id,date,transactions(amount)")
       .eq("household_id", profile.household_id)
       .eq("card_id", cardId)
@@ -79,18 +113,31 @@ export async function getPurchasePaymentOptions(cardId: string, transactionId: s
   if (tracking.error || payments.error) return null;
   const track = tracking.data;
   const [links, scheduled, deadline] = await Promise.all([
-    track && supabase.from("card_purchase_track_payments")
-      .select("card_payment_id,amount").eq("track_id", track.id),
-    track?.staged && supabase.from("staged_purchase_plans")
-      .select("id,planned_on,amount,account_id,fixed,automatic_transfer_id").eq("track_id", track.id)
-      .order("planned_on"),
-    track?.staged && supabase.rpc("staged_purchase_due_on", { p_track_id: track.id }),
+    track &&
+      supabase
+        .from("card_purchase_track_payments")
+        .select("card_payment_id,amount")
+        .eq("track_id", track.id),
+    track?.staged &&
+      supabase
+        .from("staged_purchase_plans")
+        .select("id,planned_on,amount,account_id,fixed,automatic_transfer_id")
+        .eq("track_id", track.id)
+        .order("planned_on"),
+    track?.staged &&
+      supabase.rpc("staged_purchase_due_on", { p_track_id: track.id }),
   ]);
-  if (links?.error || (scheduled && scheduled.error) || (deadline && deadline.error)) return null;
+  if (
+    links?.error ||
+    (scheduled && scheduled.error) ||
+    (deadline && deadline.error)
+  )
+    return null;
   const applied = links?.data ?? [];
   const confirmed = new Set(applied.map((payment) => payment.card_payment_id));
-  const plans = (scheduled ? scheduled.data ?? [] : [])
-    .filter((plan) => !confirmed.has(plan.id));
+  const plans = (scheduled ? (scheduled.data ?? []) : []).filter(
+    (plan) => !confirmed.has(plan.id),
+  );
   return {
     track: track ? { id: track.id, staged: track.staged } : null,
     paid: applied.map((payment) => Number(payment.amount)),
@@ -99,7 +146,10 @@ export async function getPurchasePaymentOptions(cardId: string, transactionId: s
     payments: payments.data.map((payment) => ({
       id: payment.id,
       date: payment.date,
-      amount: payment.transactions.reduce((sum, row) => sum + Number(row.amount), 0),
+      amount: payment.transactions.reduce(
+        (sum, row) => sum + Number(row.amount),
+        0,
+      ),
     })),
   };
 }
@@ -155,7 +205,13 @@ export async function getAccount(id: string) {
     .maybeSingle();
   if (record.error) throw new Error("No se pudo cargar la cuenta.");
   if (!record.data)
-    return { account: null, canEdit, statement: null, history: [] };
+    return {
+      account: null,
+      canEdit,
+      statement: null,
+      history: [],
+      historyFrom: null,
+    };
   const isCard = record.data.type === "credit_card";
   const accountData = isCard
     ? getAccounts().then(({ accounts }) => ({
@@ -176,16 +232,23 @@ export async function getAccount(id: string) {
     "transactions",
     "view",
   );
+  // El historial se carga por períodos completos, no por número de filas: el
+  // corte más viejo que se ve está entero y desde la pantalla se piden los
+  // anteriores. La fecha de hoy en UTC basta para elegir el tramo; si la zona
+  // del hogar va un día por detrás, solo cambia cuál es el período más antiguo
+  // que entra, y los recientes siempre están.
+  const historyFrom = initialFrom(
+    new Date().toISOString().slice(0, 10),
+    record.data.statement_closing_day,
+  );
   const historyPromise = canViewTransactions
     ? supabase
         .from("transactions")
-        .select(
-          "id,date,type,status,amount,description,category_id,card_payment_id,method:payment_methods!transactions_payment_method_id_household_id_fkey(name,type),source:accounts!transactions_account_id_household_id_fkey(type),destination:accounts!transactions_destination_account_id_household_id_fkey(type)",
-        )
+        .select(MOVEMENT_COLUMNS)
         .eq("household_id", profile.household_id)
         .or(`account_id.eq.${id},destination_account_id.eq.${id}`)
+        .gte("date", historyFrom ?? "0001-01-01")
         .order("date", { ascending: false })
-        .limit(50)
     : null;
   const timezonePromise = isCard
     ? supabase
@@ -259,7 +322,8 @@ export async function getAccount(id: string) {
       .select("expected_closes_on,closes_on,due_on,note")
       .eq("card_id", id)
       .order("expected_closes_on");
-    if (adjusted.error) throw new Error("No se pudieron cargar los cortes ajustados.");
+    if (adjusted.error)
+      throw new Error("No se pudieron cargar los cortes ajustados.");
     cycleDates = (adjusted.data ?? []).map((row) => ({
       expectedClosesOn: row.expected_closes_on,
       closesOn: row.closes_on,
@@ -268,16 +332,31 @@ export async function getAccount(id: string) {
     }));
     // Un corte reasignado a mano también sigue la fecha real de su ciclo.
     const byExpected = (expected: string) => {
-      const match = cycleDates.find((item) => item.expectedClosesOn === expected);
+      const match = cycleDates.find(
+        (item) => item.expectedClosesOn === expected,
+      );
       return match
-        ? { closesOn: match.closesOn, dueOn: match.dueOn, expectedClosesOn: expected }
+        ? {
+            closesOn: match.closesOn,
+            dueOn: match.dueOn,
+            expectedClosesOn: expected,
+          }
         : { closesOn: expected, dueOn: null, expectedClosesOn: expected };
     };
     // El período también empieza donde terminó de verdad el ciclo anterior.
-    const adjust = <T extends { startsOn: string; closesOn: string; dueOn: string }>(dates: T) => {
-      const match = cycleDates.find((item) => item.expectedClosesOn === dates.closesOn);
-      const before = cycleDates.find((item) => item.closesOn !== item.expectedClosesOn
-        && item.expectedClosesOn === shiftDay(dates.startsOn, -1));
+    const adjust = <
+      T extends { startsOn: string; closesOn: string; dueOn: string },
+    >(
+      dates: T,
+    ) => {
+      const match = cycleDates.find(
+        (item) => item.expectedClosesOn === dates.closesOn,
+      );
+      const before = cycleDates.find(
+        (item) =>
+          item.closesOn !== item.expectedClosesOn &&
+          item.expectedClosesOn === shiftDay(dates.startsOn, -1),
+      );
       if (!match && !before) return dates;
       return {
         ...dates,
@@ -287,7 +366,11 @@ export async function getAccount(id: string) {
       };
     };
     const cycle = adjust(
-      cardStatementCycle(today, account.statement_closing_day!, account.payment_due_day!),
+      cardStatementCycle(
+        today,
+        account.statement_closing_day!,
+        account.payment_due_day!,
+      ),
     );
     const [
       balanceResult,
@@ -298,7 +381,10 @@ export async function getAccount(id: string) {
       categoryResult,
       statementResult,
     ] = await Promise.all([
-      supabase.rpc("account_balance_on", { p_account_id: id, p_date: cycle.closesOn }),
+      supabase.rpc("account_balance_on", {
+        p_account_id: id,
+        p_date: cycle.closesOn,
+      }),
       supabase.rpc("card_statement_unpaid", {
         p_account_id: id,
         p_close: cycle.closesOn,
@@ -348,7 +434,8 @@ export async function getAccount(id: string) {
         .eq("card_id", id)
         .order("closes_on"),
     ]);
-    if (balanceResult.error) throw new Error("No se pudo calcular el estado de cuenta.");
+    if (balanceResult.error)
+      throw new Error("No se pudo calcular el estado de cuenta.");
     const balance = balanceResult.data;
 
     if (
@@ -390,8 +477,11 @@ export async function getAccount(id: string) {
             dueOn: item.due_on,
             amount,
             paid: linePaid,
-            needsReview: line.close_date !== item.closes_on ||
-              (paid >= bankDue && installmentSettlementStatus({ amount, paid: linePaid }) !== "settled"),
+            needsReview:
+              line.close_date !== item.closes_on ||
+              (paid >= bankDue &&
+                installmentSettlementStatus({ amount, paid: linePaid }) !==
+                  "settled"),
             status:
               line.close_date !== item.closes_on
                 ? "included"
@@ -466,7 +556,10 @@ export async function getAccount(id: string) {
       }));
       // Abonos a compras: lo que falta se calcula aquí con los pagos vinculados.
       const [tracks, recent] = await Promise.all([
-        supabase.from("card_purchase_tracks").select("id,transaction_id,staged,assigned_closes_on").eq("card_id", id),
+        supabase
+          .from("card_purchase_tracks")
+          .select("id,transaction_id,staged,assigned_closes_on")
+          .eq("card_id", id),
         supabase
           .from("transactions")
           .select("id,description,amount,date")
@@ -476,39 +569,59 @@ export async function getAccount(id: string) {
           .order("date", { ascending: false })
           .limit(60),
       ]);
-      if (tracks.error || recent.error) throw new Error("No se pudieron cargar los abonos a compras.");
+      if (tracks.error || recent.error)
+        throw new Error("No se pudieron cargar los abonos a compras.");
       const [links, purchases, planned, reserved] = await Promise.all([
         tracks.data.length
           ? supabase
               .from("card_purchase_track_payments")
               .select("track_id,amount,card_payment_id")
-              .in("track_id", tracks.data.map((t) => t.id))
+              .in(
+                "track_id",
+                tracks.data.map((t) => t.id),
+              )
           : Promise.resolve({ data: [], error: null }),
         tracks.data.length
           ? supabase
               .from("transactions")
               .select("id,description,amount,date")
-              .in("id", tracks.data.map((t) => t.transaction_id))
+              .in(
+                "id",
+                tracks.data.map((t) => t.transaction_id),
+              )
           : Promise.resolve({ data: [], error: null }),
         tracks.data.some((track) => track.staged)
-          ? supabase.from("staged_purchase_plans")
-              .select("id,track_id,account_id,planned_on,amount,fixed,automatic_transfer_id")
-              .in("track_id", tracks.data.filter((track) => track.staged).map((track) => track.id))
+          ? supabase
+              .from("staged_purchase_plans")
+              .select(
+                "id,track_id,account_id,planned_on,amount,fixed,automatic_transfer_id",
+              )
+              .in(
+                "track_id",
+                tracks.data
+                  .filter((track) => track.staged)
+                  .map((track) => track.id),
+              )
               .order("planned_on")
           : Promise.resolve({ data: [], error: null }),
         tracks.data.length
           ? supabase
               .from("card_purchase_funding")
               .select("id,track_id,amount,funded_on,account_id,transfer_id")
-              .in("track_id", tracks.data.map((t) => t.id))
+              .in(
+                "track_id",
+                tracks.data.map((t) => t.id),
+              )
               .order("funded_on")
           : Promise.resolve({ data: [], error: null }),
       ]);
       // Compras de esta tarjeta que le prestaste a alguien, con lo ya devuelto.
       const loans = canAccess(profile.role, permissions, "loans", "view")
-        ? ((await supabase.rpc("card_purchase_loans", { p_card: id })).data as
-            | Record<string, { lent: number; recovered: number; people: string[] }>
-            | null) ?? {}
+        ? (((await supabase.rpc("card_purchase_loans", { p_card: id }))
+            .data as Record<
+            string,
+            { lent: number; recovered: number; people: string[] }
+          > | null) ?? {})
         : {};
       if (links.error || purchases.error || planned.error || reserved.error)
         throw new Error("No se pudieron cargar los abonos a compras.");
@@ -518,19 +631,33 @@ export async function getAccount(id: string) {
         const paid =
           (links.data ?? [])
             .filter((l) => l.track_id === t.id)
-            .reduce((sum, l) => sum + Math.round(Number(l.amount) * 100), 0) / 100;
-        const dates = purchaseStatementDates(tx.date, account.statement_closing_day!, account.payment_due_day!, t.assigned_closes_on);
+            .reduce((sum, l) => sum + Math.round(Number(l.amount) * 100), 0) /
+          100;
+        const dates = purchaseStatementDates(
+          tx.date,
+          account.statement_closing_day!,
+          account.payment_due_day!,
+          t.assigned_closes_on,
+        );
         // Si el banco movió ese corte, su fecha real manda sobre la calculada.
         const cycle = t.assigned_closes_on
           ? byExpected(t.assigned_closes_on)
-          : statementCycleFor(tx.date, account.statement_closing_day!, cycleDates);
+          : statementCycleFor(
+              tx.date,
+              account.statement_closing_day!,
+              cycleDates,
+            );
         if (cycle) {
           dates.close = cycle.closesOn;
           if (cycle.dueOn) dates.due = cycle.dueOn;
         }
         const exact = statements.find((item) => item.closesOn === dates.close);
-        const applied = (links.data ?? []).filter((item) => item.track_id === t.id)
-          .map((item) => ({ paymentId: item.card_payment_id, amount: Number(item.amount) }));
+        const applied = (links.data ?? [])
+          .filter((item) => item.track_id === t.id)
+          .map((item) => ({
+            paymentId: item.card_payment_id,
+            amount: Number(item.amount),
+          }));
         const funding = (reserved.data ?? [])
           .filter((row) => row.track_id === t.id)
           .map((row) => ({
@@ -540,22 +667,54 @@ export async function getAccount(id: string) {
             accountId: row.account_id,
             transferId: row.transfer_id,
           }));
-        const funded = funding.reduce((sum, row) => sum + Math.round(row.amount * 100), 0) / 100;
-        return [{ id: t.id, transactionId: tx.id, description: tx.description, date: tx.date,
-          amount: Number(tx.amount), paid, staged: t.staged, funded, funding, applied, assignedClose: t.assigned_closes_on,
-          loan: loans[tx.id] ?? null,
-          due: { date: exact?.dueOn ?? dates.due, bank: Boolean(exact), close: dates.close,
-            expected: cycle?.expectedClosesOn ?? dates.close, settled: exact?.status === "settled" },
-          plans: (planned.data ?? []).filter((plan) => plan.track_id === t.id && !applied.some((payment) => payment.paymentId === plan.id)),
-        }];
+        const funded =
+          funding.reduce((sum, row) => sum + Math.round(row.amount * 100), 0) /
+          100;
+        return [
+          {
+            id: t.id,
+            transactionId: tx.id,
+            description: tx.description,
+            date: tx.date,
+            amount: Number(tx.amount),
+            paid,
+            staged: t.staged,
+            funded,
+            funding,
+            applied,
+            assignedClose: t.assigned_closes_on,
+            loan: loans[tx.id] ?? null,
+            due: {
+              date: exact?.dueOn ?? dates.due,
+              bank: Boolean(exact),
+              close: dates.close,
+              expected: cycle?.expectedClosesOn ?? dates.close,
+              settled: exact?.status === "settled",
+            },
+            plans: (planned.data ?? []).filter(
+              (plan) =>
+                plan.track_id === t.id &&
+                !applied.some((payment) => payment.paymentId === plan.id),
+            ),
+          },
+        ];
       });
       tracked.sort((a, b) => b.date.localeCompare(a.date));
       const followed = new Set(tracks.data.map((t) => t.transaction_id));
       trackable = (recent.data ?? [])
         .filter((tx) => !followed.has(tx.id))
         .map((tx) => {
-          const dates = purchaseStatementDates(tx.date, account.statement_closing_day!, account.payment_due_day!, null);
-          const cycle = statementCycleFor(tx.date, account.statement_closing_day!, cycleDates);
+          const dates = purchaseStatementDates(
+            tx.date,
+            account.statement_closing_day!,
+            account.payment_due_day!,
+            null,
+          );
+          const cycle = statementCycleFor(
+            tx.date,
+            account.statement_closing_day!,
+            cycleDates,
+          );
           if (cycle) {
             dates.close = cycle.closesOn;
             if (cycle.dueOn) dates.due = cycle.dueOn;
@@ -565,8 +724,13 @@ export async function getAccount(id: string) {
             description: tx.description,
             date: tx.date,
             amount: Number(tx.amount),
-            due: { close: dates.close, expected: cycle?.expectedClosesOn ?? dates.close,
-              date: statements.find((item) => item.closesOn === dates.close)?.dueOn ?? dates.due },
+            due: {
+              close: dates.close,
+              expected: cycle?.expectedClosesOn ?? dates.close,
+              date:
+                statements.find((item) => item.closesOn === dates.close)
+                  ?.dueOn ?? dates.due,
+            },
             loan: loans[tx.id] ?? null,
           };
         });
@@ -577,13 +741,21 @@ export async function getAccount(id: string) {
     ? accounts.find((item) => item.id === account.funding_account_id)
     : undefined;
   const fundingAvailable = fundingAccount
-    ? Number((await supabase.rpc("funding_account_available", { p_account: fundingAccount.id, p_date: today })).data ?? 0)
+    ? Number(
+        (
+          await supabase.rpc("funding_account_available", {
+            p_account: fundingAccount.id,
+            p_date: today,
+          })
+        ).data ?? 0,
+      )
     : 0;
   return {
     account,
     canEdit,
     statement,
     history: historyResult?.data ?? [],
+    historyFrom,
     historyCategories: historyCategoriesResult?.data ?? [],
     today,
     firstClose,
@@ -596,7 +768,9 @@ export async function getAccount(id: string) {
     trackable,
     canTransact,
     cycleDates,
-    fundingAccount: fundingAccount ? { id: fundingAccount.id, name: fundingAccount.name } : null,
+    fundingAccount: fundingAccount
+      ? { id: fundingAccount.id, name: fundingAccount.name }
+      : null,
     fundingAvailable,
     paymentAccounts: accounts.filter(
       (item) => !item.is_archived && item.type !== "credit_card",
@@ -605,10 +779,15 @@ export async function getAccount(id: string) {
 }
 
 export async function getBankNumbers(accountId?: string) {
-  const { supabase } = await requireModule("accounts","view");
-  if(accountId && !accountIdSchema.safeParse(accountId).success)return new Map<string,string>();
-  const query = supabase.from("bank_account_numbers").select("account_id,account_number");
-  const { data,error } = await (accountId ? query.eq("account_id",accountId) : query);
-  if(error) throw new Error("No se pudieron cargar los números de cuenta.");
-  return new Map(data.map(row=>[row.account_id,row.account_number]));
+  const { supabase } = await requireModule("accounts", "view");
+  if (accountId && !accountIdSchema.safeParse(accountId).success)
+    return new Map<string, string>();
+  const query = supabase
+    .from("bank_account_numbers")
+    .select("account_id,account_number");
+  const { data, error } = await (accountId
+    ? query.eq("account_id", accountId)
+    : query);
+  if (error) throw new Error("No se pudieron cargar los números de cuenta.");
+  return new Map(data.map((row) => [row.account_id, row.account_number]));
 }

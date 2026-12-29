@@ -25,14 +25,18 @@ export default async function AccountPage({
 }) {
   const { id } = await params;
   const { section } = await searchParams;
-  const [result,numbers] = await Promise.all([getAccount(id),getBankNumbers(id)]);
-  const number=numbers.get(id);
+  const [result, numbers] = await Promise.all([
+    getAccount(id),
+    getBankNumbers(id),
+  ]);
+  const number = numbers.get(id);
   if (!result?.account) notFound();
   const {
     account,
     canEdit,
     statement,
     history,
+    historyFrom,
     historyCategories,
     plans,
     schedule,
@@ -49,15 +53,21 @@ export default async function AccountPage({
     fundingAvailable,
     cycleDates,
   } = result;
-  const newMovement = canTransact && !account.is_archived ? (
-    <TransactionDialog options={await getTransactionOptions()} initialAccountId={account.id} />
-  ) : null;
+  const newMovement =
+    canTransact && !account.is_archived ? (
+      <TransactionDialog
+        options={await getTransactionOptions()}
+        initialAccountId={account.id}
+      />
+    ) : null;
   const card = account.type === "credit_card";
   const movements = (
     <AccountMovements
+      accountId={account.id}
       items={history.map((item) => ({ ...item, amount: Number(item.amount) }))}
       categories={historyCategories}
       closingDay={account.statement_closing_day}
+      from={historyFrom}
     />
   );
   if (card && statement)
@@ -89,20 +99,20 @@ export default async function AccountPage({
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-      <Link
-        href="/accounts"
-        className="text-muted-foreground hover:text-foreground text-sm"
-      >
-        ← Billetera
-      </Link>
-      {newMovement}
+        <Link
+          href="/accounts"
+          className="text-muted-foreground hover:text-foreground text-sm"
+        >
+          ← Billetera
+        </Link>
+        {newMovement}
       </div>
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">
             {account.name}
           </h1>
-          {number&&<BankNumber value={number} name={account.name}/>}
+          {number && <BankNumber value={number} name={account.name} />}
           <p className="text-muted-foreground mt-1 text-sm">
             {account.is_archived ? "Cuenta archivada" : "Cuenta activa"}
           </p>

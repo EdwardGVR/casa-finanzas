@@ -189,6 +189,16 @@ Se dibuja a mano sobre un canvas, como ya hacía la cuenta repartida (`src/featu
 
 El reparto de responsabilidades es lo que hace esto mantenible: `share-card.ts` decide **qué dice** la imagen y es una función pura con tests —ahí están los textos, las cifras y el estado, que es lo que hay que acertar—, y `share-image.ts` solo **la pinta**. El alto se calcula midiendo el texto ya partido en líneas, así que una nota larga o un nombre de ítem que no cabe no se salen de la tarjeta.
 
+### 4.7 Los movimientos de una cuenta se cargan por corte, no por número de filas (`<commit>`)
+
+La lista de movimientos de una cuenta cargaba **las 50 transacciones más recientes** y las agrupaba por día, mes o corte. En una tarjeta con mucho movimiento esas 50 filas no llegan a cubrir dos meses, así que los cortes anteriores sencillamente no existían para la pantalla —los cortes no se guardan, se derivan de las transacciones cargadas— y el más antiguo que se veía estaba **a medias, sin avisar**.
+
+Ahora el tramo se mide en períodos completos: al abrir se cargan los tres últimos cortes de la tarjeta (o los tres últimos meses en el resto de cuentas) y un botón trae el anterior cuando hace falta. La pantalla dice desde qué fecha está cargada, que es lo que faltaba para notar el recorte.
+
+`movement-window.ts` resuelve los tramos y es pura: `initialFrom` da el principio del enésimo período hacia atrás y `earlierWindow` encadena el siguiente sin huecos ni solapes, respetando los meses cortos (un corte el 31 cae el 28 en febrero). Las columnas que se leen viven en `movement-columns.ts`, compartidas por la carga inicial y la acción que trae cada tramo, para que no se separen.
+
+Queda pendiente lo mismo en la pestaña **Reservas** de una tarjeta, que ofrece para seguir las 60 compras más recientes; las compras ya seguidas sí se cargan todas.
+
 ---
 
 ## 5. Si vas a hacer fork de este repositorio
