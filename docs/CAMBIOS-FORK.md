@@ -167,6 +167,10 @@ Para añadirlas hizo falta ordenar antes la propia pantalla, que tenía las secc
 
 La decisión de diseño que conviene conservar si se toca: la preferencia se guarda **sobre** el catálogo, no como la lista definitiva. `order` solo dice qué va antes y `hidden` qué se esconde, así que **una tarjeta nueva aparece sola para todos** en lugar de quedar invisible hasta que cada usuario vuelva a entrar en los ajustes, y una tarjeta retirada se descarta al leer la preferencia. Está cubierto en `src/features/dashboard/layout.test.ts`.
 
+Después, la rejilla pasó a **cuatro columnas** (dos en el móvil) y cada tarjeta declara su ancho en el catálogo: `1` para las cifras sueltas, `2` para media pantalla, `4` para la fila entera. Eso permitió partir el antiguo bloque «Resumen financiero» en cuatro tarjetas independientes —patrimonio neto, patrimonio después de deudas, ingresos del mes y gastos del mes—, que ya eran cuatro enlaces cerrados dentro de una sección; ahora se esconden y se ordenan por separado como cualquier otra. El test compara el `span` declarado con las clases `col-span-*` que la página pinta de verdad, para que el diálogo no prometa una rejilla que la página no cumple.
+
+Lo que se pierde al partirlas: las cuatro cifras se alineaban con `grid-rows-subgrid`, de modo que títulos, importes y pies cuadraban entre sí. Una tarjeta suelta no puede alinearse con otra que el usuario quizá haya movido a otro sitio, así que ahora el pie se pega abajo con `mt-auto` y la alineación es la que dé la rejilla. Es el precio de que sean independientes, no un descuido.
+
 El arrastre usa **eventos de puntero**, no arrastre HTML5 como el resto del proyecto (`catalog-settings.tsx`). El arrastre HTML5 no funciona con el dedo, y esta pantalla se usa sobre todo en el móvil. No hay dependencia nueva: son una función pura `moveTo` y tres manejadores. El asa sigue siendo un botón enfocable y las flechas del teclado mueven la fila, así que no se pierde el orden sin ratón.
 
 ---

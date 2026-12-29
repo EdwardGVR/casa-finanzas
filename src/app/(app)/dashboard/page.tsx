@@ -69,7 +69,7 @@ const day = new Intl.DateTimeFormat("es", {
   timeZone: "UTC",
 });
 const summaryCard =
-  "row-span-3 grid min-w-0 grid-rows-subgrid gap-y-2 rounded-2xl border p-3 sm:p-5";
+  "col-span-1 flex min-w-0 flex-col gap-y-2 rounded-2xl border p-3 sm:p-5";
 const summaryHeading =
   "flex items-start justify-between gap-2 text-sm font-medium";
 const summaryAmount =
@@ -186,87 +186,94 @@ export default async function DashboardPage() {
   );
   const sections: { id: DashboardSectionId; node: ReactNode }[] = [
     {
-      id: "resumen",
+      id: "patrimonio",
       node: (
-        <section
-          aria-label="Resumen financiero"
-          className="stagger grid grid-cols-2 gap-3 lg:col-span-2 lg:grid-cols-4"
+        <Link
+          href="/accounts"
+          className={`${summaryCard} bg-primary text-primary-foreground border-transparent transition-opacity hover:opacity-90`}
         >
-          <Link
-            href="/accounts"
-            className={`${summaryCard} bg-primary text-primary-foreground border-transparent transition-opacity hover:opacity-90`}
-          >
-            <h2 className={summaryHeading}>
-              Patrimonio neto disponible
-              <Wallet className="size-4 shrink-0 opacity-75" aria-hidden />
-            </h2>
-            <p className={summaryAmount}>
-              <CountUp value={availableWorth} />
-            </p>
-            <p className="text-xs">
-              Patrimonio incluyendo metas:{" "}
-              <strong>{money.format(worth)}</strong>
-            </p>
-          </Link>
-          <Link
-            href="/loans?tab=debo"
-            className={`${summaryCard} bg-card hover:border-primary transition-colors`}
-          >
-            <h2 className={`${summaryHeading} text-muted-foreground`}>
-              Patrimonio después de deudas
-              <HandCoins className="size-4 shrink-0" aria-hidden />
-            </h2>
-            <p className={summaryAmount}>
-              <CountUp value={availableWorthAfterDebts} />
-            </p>
-            <p className="text-muted-foreground text-xs">
-              {owedDebts > 0
-                ? `Restando ${money.format(owedDebts)} que debes`
-                : "No tienes deudas en «Debo»"}
-            </p>
-          </Link>
-          <Link
-            href="/transactions"
-            className={`${summaryCard} bg-card hover:border-primary transition-colors`}
-          >
-            <h2 className={`${summaryHeading} text-muted-foreground`}>
-              Ingresos del mes
-              <ArrowDownLeft
-                className="text-income size-4 shrink-0"
-                aria-hidden
-              />
-            </h2>
-            <p className={summaryAmount}>
-              <CountUp value={data.totals.income} />
-            </p>
-            <p className="text-muted-foreground text-xs">
-              Solo movimientos publicados
-            </p>
-          </Link>
-          <Link
-            href="/transactions"
-            className={`${summaryCard} bg-card hover:border-primary transition-colors`}
-          >
-            <h2 className={`${summaryHeading} text-muted-foreground`}>
-              Gastos del mes
-              <ArrowUpRight
-                className="text-expense size-4 shrink-0"
-                aria-hidden
-              />
-            </h2>
-            <p className={summaryAmount}>
-              <CountUp value={data.totals.expense} />
-            </p>
-            <p className="text-muted-foreground text-xs">
-              Balance del mes:{" "}
-              <strong
-                className={monthlyNet < 0 ? "text-expense" : "text-income"}
-              >
-                {money.format(monthlyNet)}
-              </strong>
-            </p>
-          </Link>
-        </section>
+          <h2 className={summaryHeading}>
+            Patrimonio neto disponible
+            <Wallet className="size-4 shrink-0 opacity-75" aria-hidden />
+          </h2>
+          <p className={summaryAmount}>
+            <CountUp value={availableWorth} />
+          </p>
+          <p className="mt-auto text-xs">
+            Patrimonio incluyendo metas: <strong>{money.format(worth)}</strong>
+          </p>
+        </Link>
+      ),
+    },
+    {
+      id: "patrimonio-deudas",
+      node: (
+        <Link
+          href="/loans?tab=debo"
+          className={`${summaryCard} bg-card hover:border-primary transition-colors`}
+        >
+          <h2 className={`${summaryHeading} text-muted-foreground`}>
+            Patrimonio después de deudas
+            <HandCoins className="size-4 shrink-0" aria-hidden />
+          </h2>
+          <p className={summaryAmount}>
+            <CountUp value={availableWorthAfterDebts} />
+          </p>
+          <p className="text-muted-foreground mt-auto text-xs">
+            {owedDebts > 0
+              ? `Restando ${money.format(owedDebts)} que debes`
+              : "No tienes deudas en «Debo»"}
+          </p>
+        </Link>
+      ),
+    },
+    {
+      id: "ingresos-mes",
+      node: (
+        <Link
+          href="/transactions"
+          className={`${summaryCard} bg-card hover:border-primary transition-colors`}
+        >
+          <h2 className={`${summaryHeading} text-muted-foreground`}>
+            Ingresos del mes
+            <ArrowDownLeft
+              className="text-income size-4 shrink-0"
+              aria-hidden
+            />
+          </h2>
+          <p className={summaryAmount}>
+            <CountUp value={data.totals.income} />
+          </p>
+          <p className="text-muted-foreground mt-auto text-xs">
+            Solo movimientos publicados
+          </p>
+        </Link>
+      ),
+    },
+    {
+      id: "gastos-mes",
+      node: (
+        <Link
+          href="/transactions"
+          className={`${summaryCard} bg-card hover:border-primary transition-colors`}
+        >
+          <h2 className={`${summaryHeading} text-muted-foreground`}>
+            Gastos del mes
+            <ArrowUpRight
+              className="text-expense size-4 shrink-0"
+              aria-hidden
+            />
+          </h2>
+          <p className={summaryAmount}>
+            <CountUp value={data.totals.expense} />
+          </p>
+          <p className="text-muted-foreground mt-auto text-xs">
+            Balance del mes:{" "}
+            <strong className={monthlyNet < 0 ? "text-expense" : "text-income"}>
+              {money.format(monthlyNet)}
+            </strong>
+          </p>
+        </Link>
       ),
     },
     {
@@ -274,7 +281,7 @@ export default async function DashboardPage() {
       node: (
         <section
           aria-labelledby="balances-title"
-          className="bg-card min-w-0 rounded-2xl border p-5 sm:p-6 lg:col-span-2"
+          className="bg-card col-span-2 min-w-0 rounded-2xl border p-5 sm:p-6 lg:col-span-4"
         >
           <h2 id="balances-title" className="font-semibold">
             Tu billetera
@@ -343,7 +350,7 @@ export default async function DashboardPage() {
       node: stagedExposure > 0 && (
         <Link
           href="/accounts"
-          className="bg-card hover:border-primary focus-visible:ring-ring block rounded-2xl border p-5 transition-colors focus-visible:ring-2 lg:col-span-2"
+          className="bg-card hover:border-primary focus-visible:ring-ring col-span-2 block rounded-2xl border p-5 transition-colors focus-visible:ring-2 lg:col-span-4"
         >
           <h2 className="font-semibold">Patrimonio y compras staged</h2>
           <dl className="mt-3 grid grid-cols-2 gap-3 tabular-nums">
@@ -375,7 +382,7 @@ export default async function DashboardPage() {
       node: (
         <section
           aria-labelledby="priorities-title"
-          className="bg-card rounded-2xl border p-5 sm:p-6 lg:col-span-2"
+          className="bg-card col-span-2 rounded-2xl border p-5 sm:p-6 lg:col-span-4"
         >
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
@@ -541,7 +548,7 @@ export default async function DashboardPage() {
       id: "presupuestos",
       node: (
         <section
-          className="bg-card rounded-2xl border p-5 sm:p-6 lg:col-span-2"
+          className="bg-card col-span-2 rounded-2xl border p-5 sm:p-6 lg:col-span-4"
           aria-label="Presupuestos del mes"
         >
           <div className="flex items-center justify-between gap-3">
@@ -599,7 +606,7 @@ export default async function DashboardPage() {
     {
       id: "prestamos",
       node: (
-        <section className="bg-card rounded-2xl border p-5">
+        <section className="bg-card col-span-2 rounded-2xl border p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="font-semibold">Préstamos por cobrar</h2>
@@ -649,7 +656,7 @@ export default async function DashboardPage() {
     {
       id: "reservas-tarjetas",
       node: reservations && reservations.purchases > 0 && (
-        <section className="bg-card rounded-2xl border p-5">
+        <section className="bg-card col-span-2 rounded-2xl border p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="font-semibold">Reservas de tarjetas</h2>
@@ -711,7 +718,7 @@ export default async function DashboardPage() {
     {
       id: "compras-por-reservar",
       node: reservations && reservations.pending.length > 0 && (
-        <section className="bg-card rounded-2xl border p-5">
+        <section className="bg-card col-span-2 rounded-2xl border p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="font-semibold">Compras por reservar</h2>
@@ -765,7 +772,7 @@ export default async function DashboardPage() {
     {
       id: "metas",
       node: (
-        <section className="bg-card rounded-2xl border p-5">
+        <section className="bg-card col-span-2 rounded-2xl border p-5">
           <div className="flex items-center justify-between gap-3">
             <h2 className="font-semibold">Metas y reservas</h2>
             <Link
@@ -829,7 +836,7 @@ export default async function DashboardPage() {
       node: (
         <section
           aria-labelledby="monthly-trend-title"
-          className="bg-card min-w-0 rounded-2xl border p-5 sm:p-6 lg:col-span-2"
+          className="bg-card col-span-2 min-w-0 rounded-2xl border p-5 sm:p-6 lg:col-span-4"
         >
           <h2 id="monthly-trend-title" className="font-semibold">
             Ingresos y gastos
@@ -856,7 +863,7 @@ export default async function DashboardPage() {
       node: (
         <section
           aria-labelledby="upcoming-title"
-          className="bg-card rounded-2xl border p-5 sm:p-6"
+          className="bg-card col-span-2 rounded-2xl border p-5 sm:p-6"
         >
           <div className="flex items-center gap-2">
             <CalendarDays
@@ -928,7 +935,7 @@ export default async function DashboardPage() {
       node: (
         <section
           aria-labelledby="cash-flow-title"
-          className="bg-card rounded-2xl border p-5 sm:p-6"
+          className="bg-card col-span-2 rounded-2xl border p-5 sm:p-6"
         >
           <h2 id="cash-flow-title" className="font-semibold">
             Saldo previsto después de lo programado
@@ -1020,7 +1027,7 @@ export default async function DashboardPage() {
         </p>
       </header>
       <UpcomingReminders />
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="stagger grid grid-cols-2 gap-6 lg:grid-cols-4">
         {visible.map(({ id, node }) => (
           <Fragment key={id}>{node}</Fragment>
         ))}

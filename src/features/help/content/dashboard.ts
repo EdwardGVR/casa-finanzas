@@ -6,14 +6,14 @@ export default {
     "Tu hogar de un vistazo: saldos, ingresos y gastos del mes, lo que merece atención hoy y lo que viene en los próximos 14 días.",
   sections: [
     {
-      title: "Las cifras de arriba",
-      text: "Las tarjetas superiores resumen tu situación actual.",
+      title: "Las cuatro cifras",
+      text: "Cuatro tarjetas resumen tu situación actual. Cada una va por su cuenta: puedes esconderlas o moverlas desde **Personalizar**.",
       tips: [
         "**Patrimonio neto disponible**: suma tus cuentas y préstamos por cobrar y descuenta las reservas y la deuda de tarjeta. Cada cuota entra en el cálculo al llegar su corte.",
         "**Compras staged**: el patrimonio de Inicio refleja las cuotas marcadas para descontar en su fecha, los abonos confirmados y cualquier saldo pendiente al vencer el corte. Confirmar el pago actualiza la cuenta y la tarjeta sin volver a descontar la cuota del patrimonio.",
         "**Patrimonio después de deudas**: toma el patrimonio neto disponible y descuenta lo que debes en **Debo**.",
         "**Ingresos del mes** y **Gastos del mes**: solo cuentan movimientos publicados; los pendientes no suman hasta confirmarse.",
-        "Debajo de los gastos verás el **Balance del mes**: en verde si ingresó más de lo que gastaste, en rojo si no.",
+        "La tarjeta de gastos trae debajo el **Balance del mes**: en verde si ingresó más de lo que gastaste, en rojo si no.",
       ],
     },
     {
@@ -44,6 +44,17 @@ export default {
         "**Disponible después de lo programado** calcula cuánto te quedaría en efectivo y bancos tras esos movimientos. Si en algún día queda en negativo, verás un aviso en rojo.",
         "**Ingresos y gastos** muestra la tendencia de los últimos 12 meses. Abre **Ver datos por mes** para ver la tabla con los montos.",
         "**Tu billetera** muestra tus cuentas, lo **Disponible** y la deuda de **Tarjetas**. Usa **Ver billetera** para ir al detalle.",
+      ],
+    },
+    {
+      title: "Personalizar Inicio",
+      text: "El botón con los controles deslizantes, arriba a la derecha, abre **Tarjetas de Inicio**: ahí eliges cuáles ver y en qué orden.",
+      tips: [
+        "Desmarca una tarjeta para esconderla. Sigue ahí para volver a activarla cuando quieras.",
+        "Arrastra una fila por el asa de la izquierda para moverla. Con el teclado, enfoca el asa y usa las flechas ↑ y ↓.",
+        "**Restablecer** devuelve el orden original con todas las tarjetas visibles. No se guarda hasta que tocas **Guardar**.",
+        "Es tu pantalla, no la del hogar: lo que ordenes aquí no cambia lo que ven los demás.",
+        "Las tarjetas nuevas que se añadan a Quipu aparecerán solas, aunque ya hayas guardado tu orden.",
       ],
     },
     {

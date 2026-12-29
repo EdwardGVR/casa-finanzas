@@ -48,10 +48,10 @@ describe("arrangeSections", () => {
   it("quita las escondidas, estén o no en el orden", () => {
     const order = arrangeSections({
       order: ["metas", "flujo"],
-      hidden: ["metas", "resumen"],
+      hidden: ["metas", "billetera"],
     });
     expect(order).not.toContain("metas");
-    expect(order).not.toContain("resumen");
+    expect(order).not.toContain("billetera");
     expect(order[0]).toBe("flujo");
   });
 
@@ -66,11 +66,11 @@ describe("arrangeSections", () => {
 
 describe("layoutRows", () => {
   it("lista las doce con su estado, en el orden elegido", () => {
-    const rows = layoutRows({ order: ["metas"], hidden: ["resumen"] });
+    const rows = layoutRows({ order: ["metas"], hidden: ["billetera"] });
     expect(rows).toHaveLength(DASHBOARD_SECTION_IDS.length);
     expect(rows[0]).toEqual({ id: "metas", visible: true });
-    expect(rows.find((row) => row.id === "resumen")).toEqual({
-      id: "resumen",
+    expect(rows.find((row) => row.id === "billetera")).toEqual({
+      id: "billetera",
       visible: false,
     });
   });
@@ -78,19 +78,19 @@ describe("layoutRows", () => {
 
 describe("moveTo", () => {
   const rows = [
-    { id: "resumen", visible: true },
+    { id: "billetera", visible: true },
     { id: "metas", visible: true },
     { id: "flujo", visible: false },
   ] as const;
 
   it("intercambia con la vecina, que es lo que hacen las flechas", () => {
-    expect(moveTo([...rows], "metas", "resumen").map((row) => row.id)).toEqual([
+    expect(moveTo([...rows], "metas", "billetera").map((row) => row.id)).toEqual([
       "metas",
-      "resumen",
+      "billetera",
       "flujo",
     ]);
     expect(moveTo([...rows], "metas", "flujo").map((row) => row.id)).toEqual([
-      "resumen",
+      "billetera",
       "flujo",
       "metas",
     ]);
@@ -98,9 +98,9 @@ describe("moveTo", () => {
 
   // Al arrastrar se salta filas: el resto corre, no se intercambia.
   it("al saltar filas arrastra las de en medio", () => {
-    expect(moveTo([...rows], "flujo", "resumen").map((row) => row.id)).toEqual([
+    expect(moveTo([...rows], "flujo", "billetera").map((row) => row.id)).toEqual([
       "flujo",
-      "resumen",
+      "billetera",
       "metas",
     ]);
   });
