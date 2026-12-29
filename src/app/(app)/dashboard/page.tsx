@@ -28,7 +28,7 @@ import { accountNetWorth, availableNetWorth, cashFlowPoints, spendableBalance } 
 import { dashboardPriorities } from "@/features/dashboard/priorities";
 import { getDashboardBudgets } from "@/features/budgets/queries";
 import { budgetProgress } from "@/features/budgets/schemas";
-import { getDashboardSavings } from "@/features/dashboard/queries";
+import { getDashboardSavings, getDashboardReservations } from "@/features/dashboard/queries";
 import { CardArtwork } from "@/features/accounts/components/card-artwork";
 import { UpcomingReminders } from "@/features/dashboard/components/upcoming-reminders";
 import { Button } from "@/components/ui/button";
@@ -57,14 +57,20 @@ const summaryAmount = "text-xl font-semibold leading-tight tracking-tight tabula
 
 export default async function DashboardPage() {
   const { supabase } = await requireModule("dashboard");
-  const [data, budgets, savings, staged] = await Promise.all([
+  const [data, budgets, savings, staged, reservations] = await Promise.all([
     getAnalytics("dashboard"),
     getAnalyticsToday().then((today) =>
       getDashboardBudgets(`${today.slice(0, 7)}-01`),
     ),
     getDashboardSavings(),
     supabase.rpc("staged_purchase_totals"),
+    getDashboardReservations(),
   ]);
+  // Cuánto del gasto seguido ya está apartado, para la barra de Reservas.
+  const reservedPercent =
+    reservations && reservations.total > 0
+      ? Math.min(100, (reservations.reserved / reservations.total) * 100)
+      : 0;
   // Lo que me deben suma; lo que debo resta.
   const pendingLoans =
     savings.loans.reduce(
@@ -504,6 +510,63 @@ export default async function DashboardPage() {
             </ul>
           )}
         </section>
+        {reservations && reservations.purchases > 0 && (
+          <section className="bg-card rounded-2xl border p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="font-semibold">Reservas de tarjetas</h2>
+                <p className="mt-3 text-2xl font-semibold tabular-nums">
+                  {money.format(reservations.remaining)}
+                </p>
+                <p className="text-muted-foreground mt-1 text-xs">
+                  falta por apartar · {money.format(reservations.reserved)} de{" "}
+                  {money.format(reservations.total)} en {reservations.purchases}{" "}
+                  compra{reservations.purchases === 1 ? "" : "s"} de cortes sin
+                  saldar
+                </p>
+              </div>
+              <CreditCard
+                className="text-muted-foreground size-5 shrink-0"
+                aria-hidden
+              />
+            </div>
+            <div
+              className="bg-muted mt-4 h-2 overflow-hidden rounded-full"
+              role="progressbar"
+              aria-label="Reservado del total de las tarjetas"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(reservedPercent)}
+            >
+              <div
+                className={`grow-x h-full rounded-full ${reservations.remaining === 0 ? "bg-income" : "bg-primary"}`}
+                style={{ width: `${reservedPercent}%` }}
+              />
+            </div>
+            <ul className="divide-border mt-4 divide-y border-t">
+              {reservations.cards.slice(0, 4).map((card) => (
+                <li key={card.cardId}>
+                  <Link
+                    href={`/accounts/${card.cardId}?section=reservas`}
+                    className="hover:bg-muted/50 flex items-center gap-3 rounded-lg py-2.5"
+                  >
+                    <span className="min-w-0 flex-1 truncate text-sm">
+                      {card.name}
+                    </span>
+                    <span className="text-muted-foreground text-xs tabular-nums">
+                      {money.format(card.reserved)} de {money.format(card.total)}
+                    </span>
+                    <strong
+                      className={`text-sm tabular-nums ${card.remaining === 0 ? "text-income" : ""}`}
+                    >
+                      {card.remaining === 0 ? "Listo" : money.format(card.remaining)}
+                    </strong>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <section className="bg-card rounded-2xl border p-5">
           <div className="flex items-center justify-between gap-3">
             <h2 className="font-semibold">Metas y reservas</h2>

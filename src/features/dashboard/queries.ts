@@ -1,7 +1,11 @@
 import "server-only";
 import { requireModule } from "@/features/permissions/queries";
+import { canAccess } from "@/features/permissions/modules";
 import { loanSnapshotSchema } from "@/features/loans/schemas";
 import { savingsSnapshotSchema } from "@/features/savings/schemas";
+import { summarizeReservations } from "@/features/accounts/reservations";
+import { statementSettlementStatus } from "@/features/accounts/card-settlement";
+import type { CycleDates } from "@/features/finance/statement-label";
 export async function getDashboardSavings() {
   const { supabase } = await requireModule("dashboard");
   const [loans, goals] = await Promise.all([
@@ -14,4 +18,108 @@ export async function getDashboardSavings() {
     loans: loanSnapshotSchema.parse(loans.data),
     goals: savingsSnapshotSchema.parse(goals.data),
   };
+}
+
+// Reservas de todas las tarjetas. Devuelve null si el usuario no puede ver
+// cuentas: la card no debe aparecer en vez de aparecer vacía.
+export async function getDashboardReservations() {
+  const { supabase, profile, permissions } = await requireModule("dashboard");
+  if (!canAccess(profile.role, permissions, "accounts", "view")) return null;
+
+  const [cards, tracks] = await Promise.all([
+    supabase
+      .from("accounts")
+      .select("id,name,statement_closing_day,payment_due_day")
+      .eq("type", "credit_card")
+      .eq("is_archived", false),
+    supabase
+      .from("card_purchase_tracks")
+      .select("id,card_id,transaction_id,assigned_closes_on"),
+  ]);
+  if (cards.error || tracks.error)
+    throw new Error("No se pudo cargar el estado de las reservas.");
+  const usable = (cards.data ?? []).flatMap((card) =>
+    card.statement_closing_day && card.payment_due_day
+      ? [{
+          id: card.id,
+          name: card.name,
+          closingDay: card.statement_closing_day,
+          paymentDay: card.payment_due_day,
+        }]
+      : [],
+  );
+  const known = new Set(usable.map((card) => card.id));
+  const rows = (tracks.data ?? []).filter((track) => known.has(track.card_id));
+  if (!rows.length)
+    return { total: 0, reserved: 0, remaining: 0, purchases: 0, cards: [] };
+
+  const [purchases, funding, settled, cycles] = await Promise.all([
+    supabase
+      .from("transactions")
+      .select("id,amount,date")
+      .in("id", rows.map((track) => track.transaction_id)),
+    supabase
+      .from("card_purchase_funding")
+      .select("track_id,amount")
+      .in("track_id", rows.map((track) => track.id)),
+    // «Saldado» no es una columna: sale de comparar lo abonado con bank_cash_due.
+    supabase
+      .from("card_statements")
+      .select("card_id,closes_on,bank_cash_due,card_statement_allocations(amount)")
+      .in("card_id", [...known]),
+    supabase
+      .from("card_cycle_dates")
+      .select("card_id,expected_closes_on,closes_on,due_on")
+      .in("card_id", [...known]),
+  ]);
+  if (purchases.error || funding.error || settled.error || cycles.error)
+    throw new Error("No se pudo cargar el estado de las reservas.");
+
+  const amountByTrack = new Map<string, number>();
+  for (const row of funding.data ?? [])
+    amountByTrack.set(
+      row.track_id,
+      (amountByTrack.get(row.track_id) ?? 0) + Number(row.amount),
+    );
+  const byId = new Map((purchases.data ?? []).map((tx) => [tx.id, tx]));
+  const byCard = new Map<string, CycleDates[]>();
+  for (const row of cycles.data ?? [])
+    byCard.set(row.card_id, [
+      ...(byCard.get(row.card_id) ?? []),
+      {
+        expectedClosesOn: row.expected_closes_on,
+        closesOn: row.closes_on,
+        dueOn: row.due_on,
+      },
+    ]);
+
+  return summarizeReservations({
+    cards: usable,
+    tracks: rows.flatMap((track) => {
+      const tx = byId.get(track.transaction_id);
+      return tx
+        ? [{
+            cardId: track.card_id,
+            date: tx.date,
+            amount: Number(tx.amount),
+            funded: amountByTrack.get(track.id) ?? 0,
+            assignedClose: track.assigned_closes_on,
+          }]
+        : [];
+    }),
+    settled: (settled.data ?? []).flatMap((row) => {
+      const paid = (row.card_statement_allocations ?? []).reduce(
+        (sum, allocation) => sum + Number(allocation.amount),
+        0,
+      );
+      const status = statementSettlementStatus({
+        bankDue: Number(row.bank_cash_due),
+        paid,
+      });
+      return status === "settled"
+        ? [{ cardId: row.card_id, closesOn: row.closes_on }]
+        : [];
+    }),
+    cycles: byCard,
+  });
 }

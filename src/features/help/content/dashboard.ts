@@ -31,6 +31,7 @@ export default {
       tips: [
         "**Presupuestos del mes** muestra cuánto llevas gastado de cada uno y el porcentaje utilizado. Usa **Ver todos** para ir al detalle.",
         "**Préstamos por cobrar** muestra el total pendiente y los préstamos más importantes; los vencidos aparecen marcados.",
+        "**Reservas de tarjetas** resume cuánto has apartado para las compras de todas tus tarjetas y cuánto falta. Cuenta solo los cortes sin saldar: al pagar un corte, sus reservas dejan de ocupar saldo y salen de aquí. No lo confundas con **Metas y reservas**, que es tu ahorro. Toca una tarjeta para ir directo a sus reservas.",
         "En **Metas y reservas**, cuando a una reserva le toca aporte en esta quincena aparece **Reservas de esta quincena**. Revisa el monto y toca **Apartar** para registrarlo sin salir de Inicio.",
         "**Por recordar** lista tus próximos recordatorios activos (si tienes acceso a Recordatorios).",
       ],
