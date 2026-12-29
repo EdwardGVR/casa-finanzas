@@ -1,0 +1,141 @@
+# Cambios de este fork
+
+Notas para quien venga del repositorio original o se incorpore al proyecto. Cada sección dice qué cambió y por qué, con el commit correspondiente.
+
+Lo primero, por si solo tienes tiempo de leer una cosa: **hay dos correcciones que afectan a cualquier instalación, no solo a este fork**. Están en la primera sección y conviene llevárselas.
+
+---
+
+## 1. Correcciones que afectan a cualquier instalación
+
+### 1.1 Las políticas de Storage denegaban toda subida (`352cddd`)
+
+Las políticas RLS sobre `storage.objects` comparaban la ruta del objeto contra la tabla dueña con una subconsulta de esta forma:
+
+```sql
+create policy card_images_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'cards' and ...
+    and exists (select 1 from public.accounts a
+      where a.household_id::text = (storage.foldername(name))[1]   -- ⚠️
+        and a.id::text          = (storage.foldername(name))[2]));
+```
+
+Ese `name` sin calificar está dentro de una subconsulta sobre `public.accounts`, que **también tiene una columna `name`**. Postgres resuelve primero contra la tabla interna, así que `(storage.foldername(name))[1]` troceaba `accounts.name` —por ejemplo `"BAC - EconoMía"`— en lugar de la ruta del objeto. La comparación nunca se cumplía y cada subida moría con `new row violates row-level security policy`.
+
+El síntoma en la interfaz era un escueto «No se pudo subir la imagen», sin pista de la causa.
+
+Afectaba a **las fotos de inventario** (`inventory_items` también tiene `name`) además de las imágenes de tarjeta. Los recibos se salvaban por casualidad: `transactions` no tiene columna `name`, así que ahí el identificador sí resolvía a `storage.objects.name`.
+
+La corrección está en `supabase/migrations/20261228000112_storage_name_scope.sql` y consiste en calificar el identificador en las seis políticas:
+
+```sql
+and a.household_id::text = (storage.foldername(storage.objects.name))[1]
+```
+
+Hay un test de regresión en `src/features/accounts/card-image-storage.test.ts`: monta las tablas en PGlite con RLS activa, carga las políticas de esa migración y comprueba tanto el caso que debe pasar como el que debe denegarse. Verificado que falla contra las políticas anteriores y pasa con las nuevas.
+
+**Si tienes buckets propios con políticas escritas con este patrón, revísalos**: cualquier tabla con columna `name` reproduce el fallo.
+
+### 1.2 El dominio estaba incrustado en el cliente de Android y en el script de Gmail (`3dd0e83`)
+
+`android/src/Alerts.kt`, `android/src/Main.kt` y `public/quipu-gmail.txt` llevaban la URL de producción escrita a mano, en tres sitios distintos. Al hacer fork, el Companion y el script de Gmail siguieron apuntando al despliegue del repositorio de origen.
+
+El fallo que esto produce es especialmente difícil de diagnosticar, porque todo lo demás parece correcto:
+
+- La clave se genera bien y queda guardada en la base de datos **de quien hizo el fork**.
+- El Companion la envía al dominio **del origen**, cuya ruta busca el digest en **su** base de datos.
+- No lo encuentra y devuelve `401`.
+
+Visto desde la aplicación, es indistinguible de una clave mal copiada. Diagnosticarlo costó una sesión entera: descartar Play Protect, el portapapeles, la caducidad de la clave, el service worker, Vercel Deployment Protection… hasta comparar el digest `sha256` de la clave contra la fila de `capture_keys` y ver que **sí** coincidía, momento en que la única explicación posible era que la ruta estuviera leyendo otra base.
+
+Ahora el valor vive en una única constante, `DEFAULT_HOST` en `android/src/Alerts.kt`, y `send()` recibe el host como parámetro.
+
+**Recomendación para el repositorio original:** cualquier dato de despliegue incrustado en un binario firmado es una trampa para quien haga fork, porque sobrevive al `git clone` y no se ve en el diff. Si se mantiene así, merece al menos una advertencia en `docs/DEPLOY.md` junto al resto de pasos de publicación.
+
+---
+
+## 2. Cambios en el Companion de Android
+
+### 2.1 Campo para la dirección al vincular (`9f4163b`)
+
+La pantalla de vinculación tiene ahora un campo **Dirección de Quipu** sobre el de la clave, prerrellenado con `DEFAULT_HOST`. Se valida antes de enviar nada —exige `https://` y un dominio con forma, y normaliza la barra final—, se guarda en las preferencias al vincular con éxito, y el servicio de notificaciones lo usa a través de `Context.host`.
+
+Exigir HTTPS no es decorativo: el manifiesto declara `usesCleartextTraffic="false"`, así que una dirección `http://` fallaría más tarde y con peor mensaje.
+
+Una vez vinculado, la pantalla muestra a dónde está enviando (`Envía a casa-finanzas-sigma.vercel.app`). Esto es deliberado: el campo es justamente el punto por donde alguien podría convencer a un usuario de desviar sus avisos bancarios a otro servidor, y dejarlo visible es lo que permite notarlo. No añade un riesgo nuevo —quien consigue que instales un APK ya puede hacer cualquier cosa— pero conviene que no sea invisible.
+
+Con esto, un fork solo necesita cambiar `DEFAULT_HOST` si quiere un valor por defecto distinto; el usuario puede corregirlo sin recompilar.
+
+### 2.2 El error de vinculación distingue la causa (`3dd0e83`)
+
+Antes, cualquier fallo mostraba la misma frase: *«No se pudo vincular. Revisa la conexión y la clave de Android.»* Esa frase cubría cuatro situaciones distintas y fue la razón principal de que el diagnóstico del punto 1.2 fuera tan largo.
+
+Ahora se distingue:
+
+| Respuesta | Mensaje |
+|---|---|
+| `401` | Quipu no reconoce esta clave. Genera una nueva y cópiala. |
+| `403` | Esa clave no es de Android. Genérala en «Android · SMS y Google Wallet». |
+| `503` | Quipu no pudo consultar su base de datos. |
+| otra o excepción | Sin respuesta de Quipu (*causa*). Revisa la conexión. |
+
+### 2.3 Compilación desde Linux (`be38d7d`)
+
+`android/build.ps1` solo funciona en Windows y da por supuesto que los JAR del compilador de Kotlin se colocan a mano en `%LOCALAPPDATA%`. Se añade `android/build.sh`, equivalente y autocontenido:
+
+```bash
+./android/build.sh setup   # JDK Temurin 17, Kotlin 2.1.20 y SDK de Android
+./android/build.sh test    # FilterTest.kt en la JVM
+./android/build.sh         # compila, firma y deja la APK en public/quipu.apk
+```
+
+No necesita root: descarga también el JDK y deja todo el toolchain en `$QUIPU_BUILD` (por defecto `~/.local/share/QuipuBuild`), sin tocar el sistema. El `.ps1` se conserva intacto.
+
+Tres detalles que costaron una pasada y que vale la pena conocer si se toca el script:
+
+- `yes | sdkmanager --licenses` provoca `SIGPIPE` en `yes`, y con `set -o pipefail` eso aborta el script **en silencio**: terminaba con código cero sin haber instalado nada. Se desactiva `pipefail` solo en esa línea y se verifica después que los binarios existan.
+- `apksigner` con `--ks-pass file:` lee **una contraseña por línea**; al pedirle también `--key-pass` del mismo fichero se queda sin contenido y falla. Se pasan por variable de entorno, como ya hacía el `.ps1`.
+- `d8` emite decenas de avisos sobre metadatos de Kotlin 2.1 que no conoce. Son inofensivos; van a un log y solo se muestran si la conversión falla.
+
+---
+
+## 3. Panel de captura
+
+### 3.1 La clave se muestra en texto al generarla (`20059e6`)
+
+Antes la clave solo iba al portapapeles mediante `navigator.clipboard.writeText`, sin mostrarse nunca. Como el campo del Companion es de tipo contraseña, no había forma de comparar las dos puntas: un fallo del portapapeles en el navegador móvil era indistinguible de una clave caducada.
+
+Ahora aparece en un bloque monoespaciado seleccionable, con el botón de copiar debajo y el aviso de que solo se muestra una vez. El valor sigue sin persistirse en el cliente y desaparece al salir de la página.
+
+---
+
+## 4. Funcionalidad añadida en este fork
+
+Dos funciones nuevas, por si interesan aguas arriba.
+
+### 4.1 Fechas de corte ajustables por ciclo (`e280a5f`)
+
+Algunos bancos mueven ligeramente la fecha de corte de un mes a otro, cosa que un día fijo en la tarjeta no puede representar. Se añade `card_cycle_dates` (migración `20261228000110`), que guarda el ajuste de un ciclo concreto conservando el histórico, junto con las funciones `set_card_cycle_dates` y `clear_card_cycle_dates`.
+
+Ajustar un corte no reasigna compras una por una: el reparto se deriva con `statementCycleFor`. Las funciones mueven también el `card_statements` del ciclo y fallan con un error explícito si el cambio chocaría con otro estado del banco.
+
+Editable tanto en la cabecera del corte como en «Estados del banco».
+
+### 4.2 Imagen propia de la tarjeta (`d956439`)
+
+Permite subir una foto de la tarjeta y encuadrarla con zoom y desplazamiento (migración `20261228000111`). El bucket `cards` es **privado** y se sirve con URLs firmadas a una hora, no mediante un bucket público: una foto de una tarjeta real es un dato sensible.
+
+El encuadre se guarda como zoom y desplazamiento en porcentaje del rectángulo, no en píxeles, para que se vea igual en el detalle, en la billetera y en las miniaturas.
+
+---
+
+## 5. Si vas a hacer fork de este repositorio
+
+1. Cambia `DEFAULT_HOST` en `android/src/Alerts.kt` y la URL de `public/quipu-gmail.txt`, o avisa a los usuarios de que corrijan la dirección en la pantalla de vinculación.
+2. Recompila y republica `public/quipu.apk` con `./android/build.sh`. Conserva `quipu.jks` y su contraseña con respaldo: sin ellos, cada actualización obliga a desinstalar, porque Android rechaza una APK firmada con otra clave.
+3. Incrementa `versionCode` en `android/AndroidManifest.xml` y el parámetro `?v=` de los enlaces de descarga en `src/features/captures/inbox.tsx`.
+4. Genera claves de captura nuevas en tu propia instalación. Las del origen no sirven: `capture_keys` guarda el `sha256` de la clave y vive en cada base de datos por separado.
+
+## 6. Nota para el repositorio de origen
+
+Mientras el Companion de este fork apuntó al dominio equivocado, sus peticiones llegaron al despliegue de origen. Todas se rechazaron con `401` antes de interpretar el cuerpo, porque la clave no existía en esa base, así que no debería haberse almacenado nada. Aun así, si quieres descartarlo del todo, basta revisar `bank_captures` por filas cuyo `owner_id` no corresponda a nadie conocido.
