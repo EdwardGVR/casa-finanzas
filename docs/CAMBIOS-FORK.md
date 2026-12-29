@@ -211,7 +211,7 @@ Deliberadamente **no dice «pagado»**: eso solo lo sabe el estado del banco, y 
 
 La misma regla rige en Inicio: `summarizeReservations` descarta las compras de un corte vencido igual que ya descartaba las de un corte saldado, y las quita también de los totales, porque un resumen que no cuadre con su propia lista es peor que no tenerlo. El criterio es uno solo, en la función pura, y por eso las dos pantallas no pueden separarse.
 
-### 4.9 Una compra se puede mover al corte en que el banco la cobró (`PENDIENTE`)
+### 4.9 Una compra se puede mover al corte en que el banco la cobró (`da88f3e`)
 
 A qué corte pertenece una compra se deducía siempre de su fecha, y casi siempre acierta. Pero los bancos no siempre respetan su propio día de corte: un cargo del 5 de noviembre con cierre el 6 puede aparecer en el estado del mes siguiente. La única salida era **cambiarle la fecha a la compra**, que falsea el gasto del mes, el saldo de ese día y cualquier informe para arreglar una columna.
 
