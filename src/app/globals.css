@@ -35,50 +35,98 @@ html {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .page-arrival { animation: page-in 300ms var(--ease-out) both; }
+  .page-arrival {
+    animation: page-in 300ms var(--ease-out) both;
+  }
 
   /* Entrada escalonada de tarjetas/filas: añade .stagger al contenedor. */
   .stagger > :nth-child(-n + 4) {
     animation: cozy-page-enter 245ms var(--ease-out) both;
   }
-  .stagger > :nth-child(2) { animation-delay: 18ms; }
-  .stagger > :nth-child(3) { animation-delay: 36ms; }
-  .stagger > :nth-child(4) { animation-delay: 54ms; }
-  .tab-arrival { animation: cozy-tab-in 235ms var(--ease-out) both; }
-  .nav-current[aria-current="page"] > svg { animation: cozy-nav-in 290ms var(--ease-out); }
+  .stagger > :nth-child(2) {
+    animation-delay: 18ms;
+  }
+  .stagger > :nth-child(3) {
+    animation-delay: 36ms;
+  }
+  .stagger > :nth-child(4) {
+    animation-delay: 54ms;
+  }
+  .tab-arrival {
+    animation: cozy-tab-in 235ms var(--ease-out) both;
+  }
+  .nav-current[aria-current="page"] > svg {
+    animation: cozy-nav-in 290ms var(--ease-out);
+  }
 
-  :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"])[data-state="open"] {
+  :is(
+    [data-slot="dialog-content"],
+    [data-slot="alert-dialog-content"]
+  )[data-state="open"] {
     animation: cozy-dialog-in var(--motion-overlay-in) var(--ease-out) both;
   }
-  :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"])[data-state="closed"] {
+  :is(
+    [data-slot="dialog-content"],
+    [data-slot="alert-dialog-content"]
+  )[data-state="closed"] {
     animation: cozy-dialog-out var(--motion-overlay-out) var(--ease-in) both;
   }
-  :is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"], [data-slot="sheet-overlay"])[data-state="open"] {
+  :is(
+    [data-slot="dialog-overlay"],
+    [data-slot="alert-dialog-overlay"],
+    [data-slot="sheet-overlay"]
+  )[data-state="open"] {
     animation: cozy-fade-in var(--motion-overlay-in) var(--ease-out) both;
   }
-  :is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"], [data-slot="sheet-overlay"])[data-state="closed"] {
+  :is(
+    [data-slot="dialog-overlay"],
+    [data-slot="alert-dialog-overlay"],
+    [data-slot="sheet-overlay"]
+  )[data-state="closed"] {
     animation: cozy-fade-out var(--motion-overlay-out) var(--ease-in) both;
   }
 
-  [data-slot="sheet-content"][data-side="left"] { --sheet-from-x: -56px; }
-  [data-slot="sheet-content"][data-side="right"] { --sheet-from-x: 56px; }
-  [data-slot="sheet-content"][data-side="bottom"] { --sheet-from-y: 48px; }
-  [data-slot="sheet-content"][data-side="top"] { --sheet-from-y: -48px; }
-  [data-slot="sheet-content"][data-state="open"] { animation: cozy-sheet-in var(--motion-overlay-in) var(--ease-out) both; }
-  [data-slot="sheet-content"][data-state="closed"] { animation: cozy-sheet-out var(--motion-overlay-out) var(--ease-in) both; }
-  [data-slot="popover-content"][data-state="open"] { animation: cozy-fade-in 145ms var(--ease-out) both; }
-  [data-slot="popover-content"][data-state="closed"] { animation: cozy-fade-out 105ms var(--ease-in) both; }
+  [data-slot="sheet-content"][data-side="left"] {
+    --sheet-from-x: -56px;
+  }
+  [data-slot="sheet-content"][data-side="right"] {
+    --sheet-from-x: 56px;
+  }
+  [data-slot="sheet-content"][data-side="bottom"] {
+    --sheet-from-y: 48px;
+  }
+  [data-slot="sheet-content"][data-side="top"] {
+    --sheet-from-y: -48px;
+  }
+  [data-slot="sheet-content"][data-state="open"] {
+    animation: cozy-sheet-in var(--motion-overlay-in) var(--ease-out) both;
+  }
+  [data-slot="sheet-content"][data-state="closed"] {
+    animation: cozy-sheet-out var(--motion-overlay-out) var(--ease-in) both;
+  }
+  [data-slot="popover-content"][data-state="open"] {
+    animation: cozy-fade-in 145ms var(--ease-out) both;
+  }
+  [data-slot="popover-content"][data-state="closed"] {
+    animation: cozy-fade-out 105ms var(--ease-in) both;
+  }
 
-  @supports selector(details::details-content) and (interpolate-size: allow-keywords) {
+  @supports selector(details::details-content) and
+    (interpolate-size: allow-keywords) {
     #main-content details::details-content {
       interpolate-size: allow-keywords;
       block-size: 0;
       opacity: 0;
       overflow: clip;
-      transition: block-size 210ms var(--ease-out), opacity 170ms var(--ease-out),
+      transition:
+        block-size 210ms var(--ease-out),
+        opacity 170ms var(--ease-out),
         content-visibility 210ms allow-discrete;
     }
-    #main-content details[open]::details-content { block-size: auto; opacity: 1; }
+    #main-content details[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+    }
   }
 
   /* Barras que se llenan al aparecer: .grow-x en el elemento con width inline. */
@@ -121,32 +169,77 @@ html {
 }
 
 /* Keep the dropdown geometry stable while the mobile keyboard resizes the viewport. */
-[data-slot="select-content"][data-state] { animation: none; }
+[data-slot="select-content"][data-state] {
+  animation: none;
+}
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  [data-slot="select-content"][data-state="open"] { animation: cozy-fade-in 125ms var(--ease-out) both; }
+  [data-slot="select-content"][data-state="open"] {
+    animation: cozy-fade-in 125ms var(--ease-out) both;
+  }
 }
 
-@keyframes cozy-fade-in { from { opacity: 0; } }
-@keyframes cozy-fade-out { to { opacity: 0; } }
+@keyframes cozy-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes cozy-fade-out {
+  to {
+    opacity: 0;
+  }
+}
 @keyframes cozy-dialog-in {
-  0% { opacity: 0; transform: translateY(12px); }
-  100% { opacity: 1; transform: none; }
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
 }
-@keyframes cozy-dialog-out { to { opacity: 0; transform: translateY(8px); } }
-@keyframes cozy-tab-in { from { opacity: 0; translate: 9px 4px; } }
+@keyframes cozy-dialog-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes cozy-tab-in {
+  from {
+    opacity: 0;
+    translate: 9px 4px;
+  }
+}
 @keyframes cozy-nav-in {
-  0% { transform: translateY(2px) scale(0.86); }
-  65% { transform: translateY(-2px) scale(1.08); }
+  0% {
+    transform: translateY(2px) scale(0.86);
+  }
+  65% {
+    transform: translateY(-2px) scale(1.08);
+  }
 }
-@keyframes cozy-sheet-in { from { opacity: 0; transform: translate(var(--sheet-from-x, 0px), var(--sheet-from-y, 0px)); } }
-@keyframes cozy-sheet-out { to { opacity: 0; transform: translate(var(--sheet-from-x, 0px), var(--sheet-from-y, 0px)); } }
+@keyframes cozy-sheet-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--sheet-from-x, 0px), var(--sheet-from-y, 0px));
+  }
+}
+@keyframes cozy-sheet-out {
+  to {
+    opacity: 0;
+    transform: translate(var(--sheet-from-x, 0px), var(--sheet-from-y, 0px));
+  }
+}
 
 @keyframes page-in {
   from {
     opacity: 0;
     translate: 0 14px;
   }
-  to { opacity: 1; translate: none; }
+  to {
+    opacity: 1;
+    translate: none;
+  }
 }
 
 @keyframes check-pop {
@@ -176,9 +269,15 @@ html {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is([data-slot="dialog-content"], [data-slot="dialog-overlay"],
-      [data-slot="alert-dialog-content"], [data-slot="alert-dialog-overlay"],
-      [data-slot="sheet-content"], [data-slot="sheet-overlay"], [data-slot="popover-content"])[data-state] {
+  :is(
+    [data-slot="dialog-content"],
+    [data-slot="dialog-overlay"],
+    [data-slot="alert-dialog-content"],
+    [data-slot="alert-dialog-overlay"],
+    [data-slot="sheet-content"],
+    [data-slot="sheet-overlay"],
+    [data-slot="popover-content"]
+  )[data-state] {
     animation: none;
     transition: none;
   }
@@ -277,7 +376,8 @@ html {
   --chart-3: oklch(0.72 0.14 75);
   --chart-4: oklch(0.63 0.19 28);
   --chart-5: oklch(0.6 0.15 155);
-  --radius: 0.875rem;
+  /* Curvatura base de toda la interfaz: de aquí salen rounded-sm … rounded-4xl. */
+  --radius: 0.5rem;
   --sidebar: oklch(0.98 0.003 75);
   --sidebar-foreground: oklch(0.2 0.006 60);
   --sidebar-primary: var(--primary);

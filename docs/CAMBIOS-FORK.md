@@ -175,6 +175,12 @@ Lo que se pierde al partirlas: las cuatro cifras se alineaban con `grid-rows-sub
 
 El arrastre usa **eventos de puntero**, no arrastre HTML5 como el resto del proyecto (`catalog-settings.tsx`). El arrastre HTML5 no funciona con el dedo, y esta pantalla se usa sobre todo en el móvil. No hay dependencia nueva: son una función pura `moveTo` y tres manejadores. El asa sigue siendo un botón enfocable y las flechas del teclado mueven la fila, así que no se pierde el orden sin ratón.
 
+### 4.5 Bordes menos redondeados (`b561b5d`)
+
+Cambio puramente visual: la curvatura base pasa de `0.875rem` a `0.5rem` en `src/app/globals.css`. Toda la escala sale de ese único token —`--radius-sm` … `--radius-4xl` son múltiplos suyos—, así que la tarjeta típica (`rounded-2xl`) baja de 25 px a 14 px y los controles (`rounded-lg`) de 14 px a 8 px, manteniendo la proporción entre tamaños.
+
+Para volver atrás o ajustarlo basta esa línea. Los pocos radios fijos que hay en el proyecto —la casilla, la flecha del tooltip, las muestras de color de los gráficos— son de 2 a 4 px y no dependen del token, deliberadamente: a ese tamaño un radio proporcional se vería como un error de renderizado.
+
 ---
 
 ## 5. Si vas a hacer fork de este repositorio
