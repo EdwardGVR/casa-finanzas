@@ -3,6 +3,7 @@ import { requireModule } from "@/features/permissions/queries";
 import { canAccess } from "@/features/permissions/modules";
 import { loanSnapshotSchema } from "@/features/loans/schemas";
 import { savingsSnapshotSchema } from "@/features/savings/schemas";
+import { getAnalyticsToday } from "@/features/analytics/queries";
 import { summarizeReservations } from "@/features/accounts/reservations";
 import { statementSettlementStatus } from "@/features/accounts/card-settlement";
 import type { CycleDates } from "@/features/finance/statement-label";
@@ -27,7 +28,8 @@ export async function getDashboardReservations() {
   const { supabase, profile, permissions } = await requireModule("dashboard");
   if (!canAccess(profile.role, permissions, "accounts", "view")) return null;
 
-  const [cards, tracks] = await Promise.all([
+  const [today, cards, tracks] = await Promise.all([
+    getAnalyticsToday(),
     supabase
       .from("accounts")
       .select("id,name,statement_closing_day,payment_due_day")
@@ -112,6 +114,7 @@ export async function getDashboardReservations() {
     ]);
 
   return summarizeReservations({
+    today,
     cards: usable,
     tracks: rows.flatMap((track) => {
       const tx = byId.get(track.transaction_id);

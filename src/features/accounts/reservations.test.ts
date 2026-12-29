@@ -40,12 +40,19 @@ const settled = (closesOn: string, cardId = "bac"): ReservationStatement => ({
   settled: true,
 });
 
+const abierto = (
+  closesOn: string,
+  dueOn: string,
+  cardId = "bac",
+): ReservationStatement => ({ cardId, closesOn, dueOn, settled: false });
+
 const run = (input: Partial<Parameters<typeof summarizeReservations>[0]>) =>
   summarizeReservations({
     cards: [bac],
     tracks: [],
     statements: [],
     cycles: new Map(),
+    today: "2026-12-29",
     ...input,
   });
 
@@ -65,9 +72,15 @@ describe("summarizeReservations", () => {
       remaining: 90,
       purchases: 3,
     });
-    // Ordenadas por lo que falta por apartar: BAC debe 60 y Cuscatlán 30.
-    expect(summary.cards.map((card) => card.cardId)).toEqual(["bac", "cusca"]);
-    expect(summary.cards[0]).toMatchObject({ total: 150, reserved: 90, remaining: 60 });
+    expect(summary.cards.map((card) => card.cardId).sort()).toEqual([
+      "bac",
+      "cusca",
+    ]);
+    expect(summary.cards.find((card) => card.cardId === "bac")).toMatchObject({
+      total: 150,
+      reserved: 90,
+      remaining: 60,
+    });
   });
 
   it("deja fuera las compras cuyo corte ya está saldado", () => {
@@ -93,7 +106,13 @@ describe("summarizeReservations", () => {
     const cycles = new Map([
       [
         "bac",
-        [{ expectedClosesOn: "2027-01-06", closesOn: "2027-01-09", dueOn: "2027-01-30" }],
+        [
+          {
+            expectedClosesOn: "2027-01-06",
+            closesOn: "2027-01-09",
+            dueOn: "2027-01-30",
+          },
+        ],
       ],
     ]);
     // El corte que saldó el banco es el desplazado, no el del día fijo.
@@ -135,32 +154,119 @@ describe("summarizeReservations", () => {
         "A medias",
         "Sin nada",
       ]);
-      expect(summary.pending[0]).toMatchObject({ remaining: 50, cardName: "BAC EconoMía" });
+      expect(summary.pending[0]).toMatchObject({
+        remaining: 50,
+        cardName: "BAC EconoMía",
+      });
     });
 
-    it("pone primero lo que se paga antes y luego lo que más falta", () => {
+    // Lo que ordena no es la fecha ni el monto por separado, sino cuánto
+    // habría que apartar por día para llegar.
+    it("pone arriba lo que exige apartar más por día", () => {
       const summary = run({
         cards: [bac, cusca],
         tracks: [
-          // Cierra el 2027-01-06, se paga el 2027-01-28.
-          track({ description: "BAC tarde", date: "2026-12-20", amount: 100 }),
-          // Cierra el 2026-12-20, se paga el 2027-01-10.
-          track({ cardId: "cusca", description: "Cusca pronto", date: "2026-12-15", amount: 40 }),
-          track({ cardId: "cusca", description: "Cusca pronto grande", date: "2026-12-15", amount: 90 }),
+          track({
+            description: "Cerca",
+            assignedClose: "2027-01-06",
+            amount: 400,
+          }),
+          track({
+            cardId: "cusca",
+            description: "Lejos y grande",
+            assignedClose: "2027-01-20",
+            amount: 900,
+          }),
+          track({
+            cardId: "cusca",
+            description: "Lejos y pequeña",
+            assignedClose: "2027-01-20",
+            amount: 100,
+          }),
+        ],
+        statements: [
+          abierto("2027-01-06", "2027-01-02"), // dentro de 4 días: 100 al día
+          abierto("2027-01-20", "2027-01-28", "cusca"), // dentro de 30: 30 y 3
         ],
       });
       expect(summary.pending.map((item) => item.description)).toEqual([
-        "Cusca pronto grande",
-        "Cusca pronto",
-        "BAC tarde",
+        "Cerca",
+        "Lejos y grande",
+        "Lejos y pequeña",
       ]);
+    });
+
+    it("lo vencido va primero aunque sea poco", () => {
+      const summary = run({
+        cards: [bac, cusca],
+        tracks: [
+          track({
+            description: "Mucho y cerca",
+            assignedClose: "2027-01-06",
+            amount: 400,
+          }),
+          track({
+            cardId: "cusca",
+            description: "Poco y vencida",
+            assignedClose: "2027-01-20",
+            amount: 15,
+          }),
+        ],
+        statements: [
+          abierto("2027-01-06", "2027-01-02"),
+          abierto("2027-01-20", "2026-12-26", "cusca"), // se pagaba el 26
+        ],
+      });
+      expect(summary.pending.map((item) => item.description)).toEqual([
+        "Poco y vencida",
+        "Mucho y cerca",
+      ]);
+    });
+
+    it("las tarjetas se ordenan igual, por su pago más cercano", () => {
+      const summary = run({
+        cards: [bac, cusca],
+        tracks: [
+          track({ assignedClose: "2027-01-06", amount: 400 }),
+          track({ cardId: "cusca", assignedClose: "2027-01-20", amount: 900 }),
+        ],
+        statements: [
+          abierto("2027-01-06", "2027-01-02"),
+          abierto("2027-01-20", "2027-01-28", "cusca"),
+        ],
+      });
+      expect(summary.cards.map((card) => card.cardId)).toEqual([
+        "bac",
+        "cusca",
+      ]);
+      expect(summary.cards[0]?.due).toBe("2027-01-02");
+    });
+
+    it("la tarjeta sin nada que reservar no tiene pago pendiente y va al final", () => {
+      const summary = run({
+        cards: [bac, cusca],
+        tracks: [
+          track({ amount: 50, funded: 50 }),
+          track({ cardId: "cusca", amount: 30, funded: 0 }),
+        ],
+      });
+      expect(summary.cards.map((card) => card.cardId)).toEqual([
+        "cusca",
+        "bac",
+      ]);
+      expect(summary.cards.at(-1)).toMatchObject({ cardId: "bac", due: null });
     });
 
     it("usa la fecha límite del estado del banco cuando existe", () => {
       const summary = run({
         tracks: [track()],
         statements: [
-          { cardId: "bac", closesOn: "2027-01-06", dueOn: "2027-02-02", settled: false },
+          {
+            cardId: "bac",
+            closesOn: "2027-01-06",
+            dueOn: "2027-02-02",
+            settled: false,
+          },
         ],
       });
       expect(summary.pending[0]?.due).toBe("2027-02-02");

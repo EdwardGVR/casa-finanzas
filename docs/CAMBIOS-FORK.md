@@ -159,6 +159,8 @@ Dos tarjetas nuevas en Inicio, derivadas de las reservas del punto 4.1:
 
 Las dos viven en `src/features/accounts/reservations.ts`, lógica pura sobre lo que carga `getDashboardReservations()`. Reutiliza `statementFunding`, `fundingRemaining` y `statementCycleFor` en vez de replicar el cálculo en SQL, por dos motivos que no se ven a primera vista: el estado _saldado_ de un corte **no es una columna** —se deriva comparando `card_statement_allocations` contra `bank_cash_due`— y la resolución del cierre depende de `card_cycle_dates` (punto 4.2), que ya estaba resuelta en TypeScript.
 
+El orden de las filas, en las dos tarjetas, sale de **cuánto habría que apartar por día** para llegar al pago: `remaining / días que faltan`. Es la forma de que pesen a la vez los dos factores que importan, y ninguno de los dos criterios simples servía: ordenar solo por fecha deja arriba una compra de $5 que se paga mañana, y solo por monto, una grande que no vence hasta dentro de dos meses. Lo vencido y sin reservar va siempre primero. La tarjeta hereda el pago más cercano de lo que le falta, y una con todo reservado se queda sin fecha y cae al final.
+
 Para añadirlas hizo falta ordenar antes la propia pantalla, que tenía las secciones repartidas a mano en tres rejillas distintas:
 
 - **`src/features/dashboard/sections.ts`** es el catálogo: cada tarjeta tiene un identificador estable y un título. Un test comprueba que la página y el catálogo no se separen, de modo que una tarjeta nueva sin dar de alta falla en CI en vez de desaparecer de los ajustes.

@@ -695,11 +695,15 @@ export default async function DashboardPage() {
                   href={`/accounts/${card.cardId}?section=reservas`}
                   className="hover:bg-muted/50 flex items-center gap-3 rounded-lg py-2.5"
                 >
-                  <span className="min-w-0 flex-1 truncate text-sm">
-                    {card.name}
-                  </span>
-                  <span className="text-muted-foreground text-xs tabular-nums">
-                    {money.format(card.reserved)} de {money.format(card.total)}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm">{card.name}</span>
+                    <span className="text-muted-foreground block truncate text-xs">
+                      {card.due
+                        ? `paga el ${day.format(new Date(`${card.due}T00:00:00Z`))} · `
+                        : ""}
+                      {money.format(card.reserved)} de{" "}
+                      {money.format(card.total)}
+                    </span>
                   </span>
                   <strong
                     className={`text-sm tabular-nums ${card.remaining === 0 ? "text-income" : ""}`}
@@ -725,7 +729,7 @@ export default async function DashboardPage() {
               <p className="text-muted-foreground mt-1 text-xs">
                 {reservations.pending.length} compra
                 {reservations.pending.length === 1 ? "" : "s"} sin apartar del
-                todo · las de pago más cercano primero
+                todo · primero lo que más aprieta
               </p>
             </div>
             <ReceiptText

@@ -60,6 +60,8 @@ export type CardReservations = {
   reserved: number;
   remaining: number;
   purchases: number;
+  /** El pago más cercano que le queda, o null si ya está todo reservado. */
+  due: string | null;
 };
 
 export type ReservationsSummary = {
@@ -67,17 +69,56 @@ export type ReservationsSummary = {
   reserved: number;
   remaining: number;
   purchases: number;
-  /** De mayor a menor restante: lo que falta por apartar manda. */
+  /** Las más urgentes primero, con el mismo criterio que `pending`. */
   cards: CardReservations[];
   /** Compras sin reservar del todo, las más urgentes primero. */
   pending: PendingPurchase[];
 };
+
+const DAY = 86_400_000;
+
+/**
+ * Cuánto habría que apartar por día para llegar al pago.
+ *
+ * Es la forma de que pesen a la vez los dos factores que importan, la cercanía
+ * del pago y lo que falta: $400 en cuatro días aprietan ($100 al día) más que
+ * $900 en treinta ($30 al día). Ordenar solo por fecha dejaría arriba una
+ * compra de $5 que se paga mañana; solo por monto, una grande que no vence
+ * hasta dentro de dos meses.
+ */
+export function reservationRate(
+  remaining: number,
+  due: string | null,
+  today: string,
+): number {
+  if (!due || remaining <= 0) return 0;
+  const days = Math.round((Date.parse(due) - Date.parse(today)) / DAY);
+  return remaining / Math.max(days, 1);
+}
+
+/** Lo vencido primero; después, lo que exige apartar más por día. */
+function compareUrgency(
+  a: { remaining: number; due: string | null },
+  b: { remaining: number; due: string | null },
+  today: string,
+): number {
+  const late = (row: { remaining: number; due: string | null }) =>
+    row.remaining > 0 && row.due && row.due <= today ? 1 : 0;
+  return (
+    late(b) - late(a) ||
+    reservationRate(b.remaining, b.due, today) -
+      reservationRate(a.remaining, a.due, today) ||
+    b.remaining - a.remaining
+  );
+}
 
 export function summarizeReservations(input: {
   cards: ReservationCard[];
   tracks: ReservationTrack[];
   statements: ReservationStatement[];
   cycles: Map<string, CycleDates[]>;
+  /** Hoy en la zona del hogar: de ahí sale cuántos días quedan. */
+  today: string;
 }): ReservationsSummary {
   const byClose = new Map(
     input.statements.map((item) => [`${item.cardId}|${item.closesOn}`, item]),
@@ -131,16 +172,37 @@ export function summarizeReservations(input: {
         due: { close: "", date: "", expected: "" },
       })),
     );
-    return [{ cardId: card.id, name: card.name, purchases: tracks.length, ...totals }];
+    // La tarjeta hereda el pago más cercano de lo que le falta por reservar.
+    const due = pending
+      .filter((item) => item.cardId === card.id)
+      .reduce<string | null>(
+        (soonest, item) =>
+          !soonest || item.due < soonest ? item.due : soonest,
+        null,
+      );
+    return [
+      {
+        cardId: card.id,
+        name: card.name,
+        purchases: tracks.length,
+        due,
+        ...totals,
+      },
+    ];
   });
 
-  cards.sort((a, b) => b.remaining - a.remaining || a.name.localeCompare(b.name));
-  // Primero lo que se paga antes; a igual fecha, lo que más falta por apartar.
+  cards.sort(
+    (a, b) => compareUrgency(a, b, input.today) || a.name.localeCompare(b.name),
+  );
   pending.sort(
-    (a, b) => a.due.localeCompare(b.due) || b.remaining - a.remaining,
+    (a, b) =>
+      compareUrgency(a, b, input.today) ||
+      a.cardName.localeCompare(b.cardName) ||
+      a.description.localeCompare(b.description),
   );
   const sum = (pick: (card: CardReservations) => number) =>
-    Math.round(cards.reduce((total, card) => total + pick(card) * 100, 0)) / 100;
+    Math.round(cards.reduce((total, card) => total + pick(card) * 100, 0)) /
+    100;
 
   return {
     total: sum((card) => card.total),
