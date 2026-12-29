@@ -111,7 +111,7 @@ Ahora aparece en un bloque monoespaciado seleccionable, con el botón de copiar 
 
 ## 4. Funcionalidad añadida en este fork
 
-Cuatro funciones nuevas, por si interesan aguas arriba.
+Seis cambios, por si interesan aguas arriba: cinco de funcionalidad y uno de apariencia.
 
 ### 4.1 Reservas: apartar dinero sin pagarle al banco (`95c833e`, `3e9d097`)
 
@@ -150,7 +150,7 @@ Permite subir una foto de la tarjeta y encuadrarla con zoom y desplazamiento (mi
 
 El encuadre se guarda como zoom y desplazamiento en porcentaje del rectángulo, no en píxeles, para que se vea igual en el detalle, en la billetera y en las miniaturas.
 
-### 4.4 Inicio: tarjetas de reservas y una pantalla que cada quien ordena (`60e13e7`, `cd5a631`, `0db5717`, `ce678af`, `5465512`)
+### 4.4 Inicio: tarjetas de reservas y una pantalla que cada quien ordena (`60e13e7`, `cd5a631`, `0db5717`, `ce678af`, `5465512`, `1dde10b`, `efd6ef0`)
 
 Dos tarjetas nuevas en Inicio, derivadas de las reservas del punto 4.1:
 
