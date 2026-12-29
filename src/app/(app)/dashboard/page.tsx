@@ -18,21 +18,35 @@ import {
   ReceiptText,
   Wallet,
 } from "lucide-react";
+import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
 import { getAnalytics, getAnalyticsToday } from "@/features/analytics/queries";
 import {
   CashFlowChart,
   MonthlyTrendChart,
 } from "@/features/dashboard/components/dashboard-charts";
-import { accountNetWorth, availableNetWorth, cashFlowPoints, spendableBalance } from "@/features/dashboard/summary";
+import {
+  accountNetWorth,
+  availableNetWorth,
+  cashFlowPoints,
+  spendableBalance,
+} from "@/features/dashboard/summary";
 import { dashboardPriorities } from "@/features/dashboard/priorities";
+import type { DashboardSectionId } from "@/features/dashboard/sections";
 import { getDashboardBudgets } from "@/features/budgets/queries";
 import { budgetProgress } from "@/features/budgets/schemas";
-import { getDashboardSavings, getDashboardReservations } from "@/features/dashboard/queries";
+import {
+  getDashboardSavings,
+  getDashboardReservations,
+} from "@/features/dashboard/queries";
 import { CardArtwork } from "@/features/accounts/components/card-artwork";
 import { UpcomingReminders } from "@/features/dashboard/components/upcoming-reminders";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 
 export const metadata = { title: "Inicio" };
 const buildCommit = process.env.NEXT_PUBLIC_BUILD_COMMIT_SHA?.slice(0, 7);
@@ -51,9 +65,12 @@ const day = new Intl.DateTimeFormat("es", {
   month: "short",
   timeZone: "UTC",
 });
-const summaryCard = "row-span-3 grid min-w-0 grid-rows-subgrid gap-y-2 rounded-2xl border p-3 sm:p-5";
-const summaryHeading = "flex items-start justify-between gap-2 text-sm font-medium";
-const summaryAmount = "text-xl font-semibold leading-tight tracking-tight tabular-nums wrap-anywhere sm:text-2xl xl:text-3xl";
+const summaryCard =
+  "row-span-3 grid min-w-0 grid-rows-subgrid gap-y-2 rounded-2xl border p-3 sm:p-5";
+const summaryHeading =
+  "flex items-start justify-between gap-2 text-sm font-medium";
+const summaryAmount =
+  "text-xl font-semibold leading-tight tracking-tight tabular-nums wrap-anywhere sm:text-2xl xl:text-3xl";
 
 export default async function DashboardPage() {
   const { supabase } = await requireModule("dashboard");
@@ -75,7 +92,9 @@ export default async function DashboardPage() {
   const pendingLoans =
     savings.loans.reduce(
       (sum, loan) =>
-        sum + (loan.direction === "borrowed" ? -1 : 1) * Math.round(loan.pending * 100),
+        sum +
+        (loan.direction === "borrowed" ? -1 : 1) *
+          Math.round(loan.pending * 100),
       0,
     ) / 100;
   const owedDebts =
@@ -87,13 +106,28 @@ export default async function DashboardPage() {
     futureInstallments: data.futureInstallmentsByCard.get(account.id),
   }));
   const recordedWorth =
-    Math.round((accountNetWorth(accountsForAvailableWorth) + pendingLoans + owedDebts) * 100) / 100;
-  const stagedExposure = Math.round(accountsForAvailableWorth.reduce((total, account) => {
-    if (account.type !== "credit_card") return total;
-    const debtIncluded = Math.max(0, account.balance - (account.futureInstallments ?? 0));
-    return total + Math.round(Math.min(debtIncluded, staged.data?.[account.id] ?? 0) * 100);
-  }, 0)) / 100;
-  const worth = (Math.round(recordedWorth * 100) + Math.round(stagedExposure * 100)) / 100;
+    Math.round(
+      (accountNetWorth(accountsForAvailableWorth) + pendingLoans + owedDebts) *
+        100,
+    ) / 100;
+  const stagedExposure =
+    Math.round(
+      accountsForAvailableWorth.reduce((total, account) => {
+        if (account.type !== "credit_card") return total;
+        const debtIncluded = Math.max(
+          0,
+          account.balance - (account.futureInstallments ?? 0),
+        );
+        return (
+          total +
+          Math.round(
+            Math.min(debtIncluded, staged.data?.[account.id] ?? 0) * 100,
+          )
+        );
+      }, 0),
+    ) / 100;
+  const worth =
+    (Math.round(recordedWorth * 100) + Math.round(stagedExposure * 100)) / 100;
   const monthlyNet = data.totals.income - data.totals.expense;
   const until = new Date(`${data.today}T00:00:00Z`);
   until.setUTCDate(until.getUTCDate() + 14);
@@ -145,101 +179,97 @@ export default async function DashboardPage() {
   const hasActivity = data.trend.some(
     (item) => item.income !== 0 || item.expense !== 0,
   );
-  return (
-    <div className="mx-auto w-full max-w-6xl min-w-0 space-y-6">
-      <header>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <p className="text-muted-foreground text-sm capitalize">
-            {month.format(new Date(`${data.today}T00:00:00Z`))}
-          </p>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button type="button" size="sm" variant="outline">
-                <GitCommitHorizontal aria-hidden /> Commit
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent align="start" aria-label="Commit de esta versión">
-              <p className="font-medium">Commit de esta versión</p>
-              {buildCommit ? (
-                <div className="grid gap-1">
-                  {buildCommitMessage && <p className="wrap-anywhere text-sm">{buildCommitMessage}</p>}
-                  <code className="text-muted-foreground text-xs select-all">{buildCommit}</code>
-                </div>
-              ) : (
-                <p className="text-muted-foreground">Commit no disponible.</p>
-              )}
-            </PopoverContent>
-          </Popover>
-        </div>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-          Tu hogar, de un vistazo
-        </h1>
-        <p className="text-muted-foreground mt-2 text-sm">
-          Tus saldos, el movimiento del mes y lo que viene.
-        </p>
-      </header>
-      <UpcomingReminders />
-      <section
-        aria-label="Resumen financiero"
-        className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4"
-      >
-        <Link href="/accounts" className={`${summaryCard} border-transparent bg-primary text-primary-foreground transition-opacity hover:opacity-90`}>
-          <h2 className={summaryHeading}>
-            Patrimonio neto disponible
-            <Wallet className="size-4 shrink-0 opacity-75" aria-hidden />
-          </h2>
-          <p className={summaryAmount}>
-            <CountUp value={availableWorth} />
-          </p>
-          <p className="text-xs">
-            Patrimonio incluyendo metas: <strong>{money.format(worth)}</strong>
-          </p>
-        </Link>
-        <Link href="/loans?tab=debo" className={`${summaryCard} bg-card transition-colors hover:border-primary`}>
-          <h2 className={`${summaryHeading} text-muted-foreground`}>
-            Patrimonio después de deudas
-            <HandCoins className="size-4 shrink-0" aria-hidden />
-          </h2>
-          <p className={summaryAmount}>
-            <CountUp value={availableWorthAfterDebts} />
-          </p>
-          <p className="text-muted-foreground text-xs">
-            {owedDebts > 0
-              ? `Restando ${money.format(owedDebts)} que debes`
-              : "No tienes deudas en «Debo»"}
-          </p>
-        </Link>
-        <Link href="/transactions" className={`${summaryCard} bg-card transition-colors hover:border-primary`}>
-          <h2 className={`${summaryHeading} text-muted-foreground`}>
-            Ingresos del mes
-            <ArrowDownLeft className="text-income size-4 shrink-0" aria-hidden />
-          </h2>
-          <p className={summaryAmount}>
-            <CountUp value={data.totals.income} />
-          </p>
-          <p className="text-muted-foreground text-xs">
-            Solo movimientos publicados
-          </p>
-        </Link>
-        <Link href="/transactions" className={`${summaryCard} bg-card transition-colors hover:border-primary`}>
-          <h2 className={`${summaryHeading} text-muted-foreground`}>
-            Gastos del mes
-            <ArrowUpRight className="text-expense size-4 shrink-0" aria-hidden />
-          </h2>
-          <p className={summaryAmount}>
-            <CountUp value={data.totals.expense} />
-          </p>
-          <p className="text-muted-foreground text-xs">
-            Balance del mes:{" "}
-            <strong className={monthlyNet < 0 ? "text-expense" : "text-income"}>
-              {money.format(monthlyNet)}
-            </strong>
-          </p>
-        </Link>
-      </section>
+  const sections: { id: DashboardSectionId; node: ReactNode }[] = [
+    {
+      id: "resumen",
+      node: (
+        <section
+          aria-label="Resumen financiero"
+          className="stagger grid grid-cols-2 gap-3 lg:col-span-2 lg:grid-cols-4"
+        >
+          <Link
+            href="/accounts"
+            className={`${summaryCard} bg-primary text-primary-foreground border-transparent transition-opacity hover:opacity-90`}
+          >
+            <h2 className={summaryHeading}>
+              Patrimonio neto disponible
+              <Wallet className="size-4 shrink-0 opacity-75" aria-hidden />
+            </h2>
+            <p className={summaryAmount}>
+              <CountUp value={availableWorth} />
+            </p>
+            <p className="text-xs">
+              Patrimonio incluyendo metas:{" "}
+              <strong>{money.format(worth)}</strong>
+            </p>
+          </Link>
+          <Link
+            href="/loans?tab=debo"
+            className={`${summaryCard} bg-card hover:border-primary transition-colors`}
+          >
+            <h2 className={`${summaryHeading} text-muted-foreground`}>
+              Patrimonio después de deudas
+              <HandCoins className="size-4 shrink-0" aria-hidden />
+            </h2>
+            <p className={summaryAmount}>
+              <CountUp value={availableWorthAfterDebts} />
+            </p>
+            <p className="text-muted-foreground text-xs">
+              {owedDebts > 0
+                ? `Restando ${money.format(owedDebts)} que debes`
+                : "No tienes deudas en «Debo»"}
+            </p>
+          </Link>
+          <Link
+            href="/transactions"
+            className={`${summaryCard} bg-card hover:border-primary transition-colors`}
+          >
+            <h2 className={`${summaryHeading} text-muted-foreground`}>
+              Ingresos del mes
+              <ArrowDownLeft
+                className="text-income size-4 shrink-0"
+                aria-hidden
+              />
+            </h2>
+            <p className={summaryAmount}>
+              <CountUp value={data.totals.income} />
+            </p>
+            <p className="text-muted-foreground text-xs">
+              Solo movimientos publicados
+            </p>
+          </Link>
+          <Link
+            href="/transactions"
+            className={`${summaryCard} bg-card hover:border-primary transition-colors`}
+          >
+            <h2 className={`${summaryHeading} text-muted-foreground`}>
+              Gastos del mes
+              <ArrowUpRight
+                className="text-expense size-4 shrink-0"
+                aria-hidden
+              />
+            </h2>
+            <p className={summaryAmount}>
+              <CountUp value={data.totals.expense} />
+            </p>
+            <p className="text-muted-foreground text-xs">
+              Balance del mes:{" "}
+              <strong
+                className={monthlyNet < 0 ? "text-expense" : "text-income"}
+              >
+                {money.format(monthlyNet)}
+              </strong>
+            </p>
+          </Link>
+        </section>
+      ),
+    },
+    {
+      id: "billetera",
+      node: (
         <section
           aria-labelledby="balances-title"
-          className="bg-card min-w-0 rounded-2xl border p-5 sm:p-6"
+          className="bg-card min-w-0 rounded-2xl border p-5 sm:p-6 lg:col-span-2"
         >
           <h2 id="balances-title" className="font-semibold">
             Tu billetera
@@ -249,7 +279,10 @@ export default async function DashboardPage() {
             <span>Total apartado: {money.format(funds.reserved)}</span>
             <span>Tarjetas: {money.format(cardDebt)}</span>
           </div>
-          <p className="text-muted-foreground mt-2 text-xs">El disponible descuenta metas vinculadas a efectivo y cuentas bancarias; los apartados virtuales no están asociados a una cuenta.</p>
+          <p className="text-muted-foreground mt-2 text-xs">
+            El disponible descuenta metas vinculadas a efectivo y cuentas
+            bancarias; los apartados virtuales no están asociados a una cuenta.
+          </p>
           {data.accounts.length === 0 ? (
             <div className="text-muted-foreground py-12 text-center text-sm">
               <Wallet className="mx-auto mb-3 size-8 opacity-50" aria-hidden />
@@ -259,29 +292,32 @@ export default async function DashboardPage() {
             <ul className="divide-border mt-4 divide-y">
               {data.accounts.slice(0, 6).map((account) => (
                 <li key={account.id}>
-                <Link href={`/accounts/${account.id}`} className="hover:bg-muted/50 focus-visible:ring-ring flex items-center gap-3 rounded-lg py-3 transition-colors focus-visible:ring-2">
-                  {account.type === "credit_card" ? (
-                    <CardArtwork account={account} compact />
-                  ) : (
-                    <span
-                      className="size-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: account.color }}
-                    />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">
-                      {account.name}
-                    </p>
-                    {account.type === "credit_card" && (
-                      <p className="text-muted-foreground text-xs">
-                        Deuda de tarjeta
-                      </p>
+                  <Link
+                    href={`/accounts/${account.id}`}
+                    className="hover:bg-muted/50 focus-visible:ring-ring flex items-center gap-3 rounded-lg py-3 transition-colors focus-visible:ring-2"
+                  >
+                    {account.type === "credit_card" ? (
+                      <CardArtwork account={account} compact />
+                    ) : (
+                      <span
+                        className="size-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: account.color }}
+                      />
                     )}
-                  </div>
-                  <strong className="shrink-0 text-right text-sm tabular-nums">
-                    {money.format(account.balance)}
-                  </strong>
-                </Link>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">
+                        {account.name}
+                      </p>
+                      {account.type === "credit_card" && (
+                        <p className="text-muted-foreground text-xs">
+                          Deuda de tarjeta
+                        </p>
+                      )}
+                    </div>
+                    <strong className="shrink-0 text-right text-sm tabular-nums">
+                      {money.format(account.balance)}
+                    </strong>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -295,183 +331,269 @@ export default async function DashboardPage() {
             </Link>
           )}
         </section>
-      {stagedExposure > 0 && (
-        <Link href="/accounts" className="bg-card hover:border-primary focus-visible:ring-ring block rounded-2xl border p-5 transition-colors focus-visible:ring-2">
+      ),
+    },
+    {
+      id: "staged",
+      node: stagedExposure > 0 && (
+        <Link
+          href="/accounts"
+          className="bg-card hover:border-primary focus-visible:ring-ring block rounded-2xl border p-5 transition-colors focus-visible:ring-2 lg:col-span-2"
+        >
           <h2 className="font-semibold">Patrimonio y compras staged</h2>
           <dl className="mt-3 grid grid-cols-2 gap-3 tabular-nums">
             <div>
-              <dt className="text-muted-foreground text-xs">Patrimonio con toda la deuda registrada</dt>
-              <dd className="mt-1 text-lg font-semibold">{money.format(recordedWorth - owedDebts)}</dd>
+              <dt className="text-muted-foreground text-xs">
+                Patrimonio con toda la deuda registrada
+              </dt>
+              <dd className="mt-1 text-lg font-semibold">
+                {money.format(recordedWorth - owedDebts)}
+              </dd>
             </div>
             <div>
-              <dt className="text-muted-foreground text-xs">Patrimonio según pagos</dt>
-              <dd className="mt-1 text-lg font-semibold">{money.format(worth - owedDebts)}</dd>
+              <dt className="text-muted-foreground text-xs">
+                Patrimonio según pagos
+              </dt>
+              <dd className="mt-1 text-lg font-semibold">
+                {money.format(worth - owedDebts)}
+              </dd>
             </div>
           </dl>
-          <p className="text-muted-foreground mt-2 text-sm">Compras staged por cubrir: {money.format(stagedExposure)}</p>
+          <p className="text-muted-foreground mt-2 text-sm">
+            Compras staged por cubrir: {money.format(stagedExposure)}
+          </p>
         </Link>
-      )}
-      <section
-        aria-labelledby="priorities-title"
-        className="bg-card rounded-2xl border p-5 sm:p-6"
-      >
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 id="priorities-title" className="font-semibold">
-              Lo importante ahora
-            </h2>
-            <p className="text-muted-foreground mt-1 text-xs">
-              Prioridades que merecen una mirada hoy.
-            </p>
+      ),
+    },
+    {
+      id: "prioridades",
+      node: (
+        <section
+          aria-labelledby="priorities-title"
+          className="bg-card rounded-2xl border p-5 sm:p-6 lg:col-span-2"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 id="priorities-title" className="font-semibold">
+                Lo importante ahora
+              </h2>
+              <p className="text-muted-foreground mt-1 text-xs">
+                Prioridades que merecen una mirada hoy.
+              </p>
+            </div>
+            <span className="text-muted-foreground text-xs">
+              {day.format(new Date(`${data.today}T00:00:00Z`))}
+            </span>
           </div>
-          <span className="text-muted-foreground text-xs">
-            {day.format(new Date(`${data.today}T00:00:00Z`))}
-          </span>
-        </div>
-        <div className="stagger mt-4 grid gap-3 lg:grid-cols-2">
-          {priorities.map((priority) => {
-            if (priority.kind === "clear")
-              return (
-                <div
-                  key="clear"
-                  className="border-income/30 bg-income/10 flex items-center gap-3 rounded-xl border p-4 text-sm"
-                >
-                  <CheckCircle2
-                    className="text-income size-5 shrink-0"
-                    aria-hidden
-                  />
-                  <div>
-                    <p className="font-medium">Todo al día</p>
-                    <p className="text-muted-foreground mt-0.5 text-xs">
-                      No hay vencimientos, presupuestos críticos ni saldo
-                      previsto negativo.
+          <div className="stagger mt-4 grid gap-3 lg:grid-cols-2">
+            {priorities.map((priority) => {
+              if (priority.kind === "clear")
+                return (
+                  <div
+                    key="clear"
+                    className="border-income/30 bg-income/10 flex items-center gap-3 rounded-xl border p-4 text-sm"
+                  >
+                    <CheckCircle2
+                      className="text-income size-5 shrink-0"
+                      aria-hidden
+                    />
+                    <div>
+                      <p className="font-medium">Todo al día</p>
+                      <p className="text-muted-foreground mt-0.5 text-xs">
+                        No hay vencimientos, presupuestos críticos ni saldo
+                        previsto negativo.
+                      </p>
+                    </div>
+                  </div>
+                );
+              const content =
+                priority.kind === "loan"
+                  ? {
+                      title: `${priority.count} préstamo${priority.count === 1 ? "" : "s"} vencido${priority.count === 1 ? "" : "s"}`,
+                      detail: `${money.format(priority.amount)} pendiente por recuperar`,
+                      icon: Landmark,
+                      tone: "border-expense/30 bg-expense/10",
+                    }
+                  : priority.kind === "budget"
+                    ? {
+                        title: `${priority.count} presupuesto${priority.count === 1 ? "" : "s"} al límite`,
+                        detail: "Ya alcanzó o superó el 90% de lo disponible",
+                        icon: ReceiptText,
+                        tone: "border-warning/30 bg-warning/10",
+                      }
+                    : priority.kind === "cash"
+                      ? {
+                          title: "El saldo previsto se vuelve negativo",
+                          detail: `Podría bajar hasta ${money.format(priority.amount)}`,
+                          icon: AlertTriangle,
+                          tone: "border-expense/30 bg-expense/10",
+                        }
+                      : {
+                          title: `${priority.count} pago${priority.count === 1 ? "" : "s"} próximo${priority.count === 1 ? "" : "s"}`,
+                          detail: `El primero vence ${day.format(new Date(`${priority.date}T00:00:00Z`))}`,
+                          icon: CalendarDays,
+                          tone: "border-primary/30 bg-primary/10",
+                        };
+              const Icon = content.icon;
+              const className = `${content.tone} group flex w-full items-center gap-3 rounded-xl border p-4 text-left transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-sm`;
+              const trigger = (
+                <>
+                  <Icon className="size-5 shrink-0" aria-hidden />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium">{content.title}</p>
+                    <p className="text-muted-foreground mt-0.5 truncate text-xs">
+                      {content.detail}
                     </p>
                   </div>
-                </div>
-              );
-            const content =
-              priority.kind === "loan"
-                ? {
-                    title: `${priority.count} préstamo${priority.count === 1 ? "" : "s"} vencido${priority.count === 1 ? "" : "s"}`,
-                    detail: `${money.format(priority.amount)} pendiente por recuperar`,
-                    icon: Landmark,
-                    tone: "border-expense/30 bg-expense/10",
-                  }
-                : priority.kind === "budget"
-                  ? {
-                      title: `${priority.count} presupuesto${priority.count === 1 ? "" : "s"} al límite`,
-                      detail: "Ya alcanzó o superó el 90% de lo disponible",
-                      icon: ReceiptText,
-                      tone: "border-warning/30 bg-warning/10",
-                    }
-                  : priority.kind === "cash"
-                    ? {
-                        title: "El saldo previsto se vuelve negativo",
-                        detail: `Podría bajar hasta ${money.format(priority.amount)}`,
-                        icon: AlertTriangle,
-                        tone: "border-expense/30 bg-expense/10",
-                      }
-                    : {
-                        title: `${priority.count} pago${priority.count === 1 ? "" : "s"} próximo${priority.count === 1 ? "" : "s"}`,
-                        detail: `El primero vence ${day.format(new Date(`${priority.date}T00:00:00Z`))}`,
-                        icon: CalendarDays,
-                        tone: "border-primary/30 bg-primary/10",
-                      };
-            const Icon = content.icon;
-            const className = `${content.tone} group flex w-full items-center gap-3 rounded-xl border p-4 text-left transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-sm`;
-            const trigger = <>
-                <Icon className="size-5 shrink-0" aria-hidden />
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium">{content.title}</p>
-                  <p className="text-muted-foreground mt-0.5 truncate text-xs">
-                    {content.detail}
-                  </p>
-                </div>
-                <ChevronRight
-                  className="text-muted-foreground size-4 shrink-0 transition-transform group-hover:translate-x-0.5"
-                  aria-hidden
-                />
-            </>;
-            if (priority.kind === "loan" || priority.kind === "upcoming") {
-              return (
-                <PriorityDialog key={priority.kind} title={priority.kind === "loan" ? "Préstamos vencidos" : "Pagos de los próximos 14 días"} trigger={trigger} className={className}>
-                  <ul className="divide-y">
-                    {priority.kind === "loan" ? overdueLoans.map((loan) => (
-                      <li key={loan.id} className="grid gap-2 py-3">
-                        <p className="font-semibold">{loan.debtor}</p>
-                        <p className="text-expense">Pendiente {money.format(loan.pending)}</p>
-                        {loan.expected_payment_date && <p>Venció el {day.format(new Date(`${loan.expected_payment_date}T00:00:00Z`))}</p>}
-                        <p className="text-muted-foreground">Prestado {money.format(loan.amount)} · Abonado {money.format(loan.recovered)}</p>
-                        {loan.notes && <p className="whitespace-pre-wrap break-words">{loan.notes}</p>}
-                      </li>
-                    )) : upcomingPayments.map((item) => (
-                      <li key={`${item.kind}-${item.id}-${item.date}`} className="grid gap-1 py-3">
-                        <div className="flex justify-between gap-3">
-                          <p className="min-w-0 break-words font-semibold">{item.name}</p>
-                          <strong className="shrink-0 tabular-nums">{money.format(Math.abs(item.amount))}</strong>
-                        </div>
-                        <p className="text-muted-foreground">{day.format(new Date(`${item.date}T00:00:00Z`))} · {item.kind === "card" ? "Pago de tarjeta" : "Pago recurrente"}</p>
-                      </li>
-                    ))}
-                  </ul>
-                </PriorityDialog>
-              );
-            }
-            return <Link key={priority.kind} href={priority.href} className={className}>{trigger}</Link>;
-          })}
-        </div>
-      </section>
-      <section
-        className="bg-card rounded-2xl border p-5 sm:p-6"
-        aria-label="Presupuestos del mes"
-      >
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h2 className="font-semibold">Presupuestos del mes</h2>
-            <p className="text-muted-foreground mt-1 text-xs">
-              Mira de cerca lo que se acerca al límite.
-            </p>
-          </div>
-          <Link
-            href="/budgets"
-            className="text-primary inline-flex items-center gap-1 text-xs font-medium"
-          >
-            Ver todos <ChevronRight className="size-3.5" aria-hidden />
-          </Link>
-        </div>
-        {budgets.length ? (
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            {budgets.map((budget) => {
-              const progress = budgetProgress(budget.available, budget.spent);
-              return (
-                <Link href="/budgets" key={budget.id} className="rounded-lg transition-opacity hover:opacity-75">
-                  <div className="mb-2 flex justify-between gap-2 text-sm">
-                    <span>{budget.name}</span>
-                    <span className="tabular-nums">
-                      {money.format(budget.spent)} /{" "}
-                      {money.format(budget.available)}
-                    </span>
-                  </div>
-                  <progress
-                    aria-label={budget.name}
-                    max={100}
-                    value={Math.min(100, progress.percent)}
-                    className={`h-2 w-full ${progress.status === "exceeded" || progress.status === "danger" ? "accent-destructive" : progress.status === "warning" ? "accent-warning" : "accent-income"}`}
+                  <ChevronRight
+                    className="text-muted-foreground size-4 shrink-0 transition-transform group-hover:translate-x-0.5"
+                    aria-hidden
                   />
-                  <p className="text-muted-foreground mt-1 text-xs">
-                    {progress.percent.toFixed(0)}% utilizado
-                  </p>
+                </>
+              );
+              if (priority.kind === "loan" || priority.kind === "upcoming") {
+                return (
+                  <PriorityDialog
+                    key={priority.kind}
+                    title={
+                      priority.kind === "loan"
+                        ? "Préstamos vencidos"
+                        : "Pagos de los próximos 14 días"
+                    }
+                    trigger={trigger}
+                    className={className}
+                  >
+                    <ul className="divide-y">
+                      {priority.kind === "loan"
+                        ? overdueLoans.map((loan) => (
+                            <li key={loan.id} className="grid gap-2 py-3">
+                              <p className="font-semibold">{loan.debtor}</p>
+                              <p className="text-expense">
+                                Pendiente {money.format(loan.pending)}
+                              </p>
+                              {loan.expected_payment_date && (
+                                <p>
+                                  Venció el{" "}
+                                  {day.format(
+                                    new Date(
+                                      `${loan.expected_payment_date}T00:00:00Z`,
+                                    ),
+                                  )}
+                                </p>
+                              )}
+                              <p className="text-muted-foreground">
+                                Prestado {money.format(loan.amount)} · Abonado{" "}
+                                {money.format(loan.recovered)}
+                              </p>
+                              {loan.notes && (
+                                <p className="break-words whitespace-pre-wrap">
+                                  {loan.notes}
+                                </p>
+                              )}
+                            </li>
+                          ))
+                        : upcomingPayments.map((item) => (
+                            <li
+                              key={`${item.kind}-${item.id}-${item.date}`}
+                              className="grid gap-1 py-3"
+                            >
+                              <div className="flex justify-between gap-3">
+                                <p className="min-w-0 font-semibold break-words">
+                                  {item.name}
+                                </p>
+                                <strong className="shrink-0 tabular-nums">
+                                  {money.format(Math.abs(item.amount))}
+                                </strong>
+                              </div>
+                              <p className="text-muted-foreground">
+                                {day.format(new Date(`${item.date}T00:00:00Z`))}{" "}
+                                ·{" "}
+                                {item.kind === "card"
+                                  ? "Pago de tarjeta"
+                                  : "Pago recurrente"}
+                              </p>
+                            </li>
+                          ))}
+                    </ul>
+                  </PriorityDialog>
+                );
+              }
+              return (
+                <Link
+                  key={priority.kind}
+                  href={priority.href}
+                  className={className}
+                >
+                  {trigger}
                 </Link>
               );
             })}
           </div>
-        ) : (
-          <p className="text-muted-foreground mt-3 text-sm">
-            Aún no hay presupuestos para este mes.
-          </p>
-        )}
-      </section>
-      <div className="grid gap-4 lg:grid-cols-2">
+        </section>
+      ),
+    },
+    {
+      id: "presupuestos",
+      node: (
+        <section
+          className="bg-card rounded-2xl border p-5 sm:p-6 lg:col-span-2"
+          aria-label="Presupuestos del mes"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-semibold">Presupuestos del mes</h2>
+              <p className="text-muted-foreground mt-1 text-xs">
+                Mira de cerca lo que se acerca al límite.
+              </p>
+            </div>
+            <Link
+              href="/budgets"
+              className="text-primary inline-flex items-center gap-1 text-xs font-medium"
+            >
+              Ver todos <ChevronRight className="size-3.5" aria-hidden />
+            </Link>
+          </div>
+          {budgets.length ? (
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              {budgets.map((budget) => {
+                const progress = budgetProgress(budget.available, budget.spent);
+                return (
+                  <Link
+                    href="/budgets"
+                    key={budget.id}
+                    className="rounded-lg transition-opacity hover:opacity-75"
+                  >
+                    <div className="mb-2 flex justify-between gap-2 text-sm">
+                      <span>{budget.name}</span>
+                      <span className="tabular-nums">
+                        {money.format(budget.spent)} /{" "}
+                        {money.format(budget.available)}
+                      </span>
+                    </div>
+                    <progress
+                      aria-label={budget.name}
+                      max={100}
+                      value={Math.min(100, progress.percent)}
+                      className={`h-2 w-full ${progress.status === "exceeded" || progress.status === "danger" ? "accent-destructive" : progress.status === "warning" ? "accent-warning" : "accent-income"}`}
+                    />
+                    <p className="text-muted-foreground mt-1 text-xs">
+                      {progress.percent.toFixed(0)}% utilizado
+                    </p>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-muted-foreground mt-3 text-sm">
+              Aún no hay presupuestos para este mes.
+            </p>
+          )}
+        </section>
+      ),
+    },
+    {
+      id: "prestamos",
+      node: (
         <section className="bg-card rounded-2xl border p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -495,129 +617,149 @@ export default async function DashboardPage() {
           {openLoans.length > 0 && (
             <ul className="divide-border mt-4 divide-y border-t">
               {openLoans.slice(0, 3).map((loan) => (
-                <li key={loan.id}><Link href={`/loans${loan.direction === "borrowed" ? "?tab=debo" : ""}#${loan.id}`} className="hover:bg-muted/50 flex items-center gap-3 rounded-lg py-2.5">
-                  <span
-                    className={`size-2 shrink-0 rounded-full ${loan.overdue ? "bg-expense" : "bg-primary"}`}
-                  />
-                  <span className="min-w-0 flex-1 truncate text-sm">
-                    {loan.direction === "borrowed" ? `Debes a ${loan.debtor}` : loan.debtor}
-                  </span>
-                  <strong className="text-sm tabular-nums">
-                    {money.format(loan.pending)}
-                  </strong>
-                </Link></li>
-              ))}
-            </ul>
-          )}
-        </section>
-        {reservations && reservations.purchases > 0 && (
-          <section className="bg-card rounded-2xl border p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="font-semibold">Reservas de tarjetas</h2>
-                <p className="mt-3 text-2xl font-semibold tabular-nums">
-                  {money.format(reservations.remaining)}
-                </p>
-                <p className="text-muted-foreground mt-1 text-xs">
-                  falta por apartar · {money.format(reservations.reserved)} de{" "}
-                  {money.format(reservations.total)} en {reservations.purchases}{" "}
-                  compra{reservations.purchases === 1 ? "" : "s"} de cortes sin
-                  saldar
-                </p>
-              </div>
-              <CreditCard
-                className="text-muted-foreground size-5 shrink-0"
-                aria-hidden
-              />
-            </div>
-            <div
-              className="bg-muted mt-4 h-2 overflow-hidden rounded-full"
-              role="progressbar"
-              aria-label="Reservado del total de las tarjetas"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(reservedPercent)}
-            >
-              <div
-                className={`grow-x h-full rounded-full ${reservations.remaining === 0 ? "bg-income" : "bg-primary"}`}
-                style={{ width: `${reservedPercent}%` }}
-              />
-            </div>
-            <ul className="divide-border mt-4 divide-y border-t">
-              {reservations.cards.slice(0, 4).map((card) => (
-                <li key={card.cardId}>
+                <li key={loan.id}>
                   <Link
-                    href={`/accounts/${card.cardId}?section=reservas`}
+                    href={`/loans${loan.direction === "borrowed" ? "?tab=debo" : ""}#${loan.id}`}
                     className="hover:bg-muted/50 flex items-center gap-3 rounded-lg py-2.5"
                   >
+                    <span
+                      className={`size-2 shrink-0 rounded-full ${loan.overdue ? "bg-expense" : "bg-primary"}`}
+                    />
                     <span className="min-w-0 flex-1 truncate text-sm">
-                      {card.name}
+                      {loan.direction === "borrowed"
+                        ? `Debes a ${loan.debtor}`
+                        : loan.debtor}
                     </span>
-                    <span className="text-muted-foreground text-xs tabular-nums">
-                      {money.format(card.reserved)} de {money.format(card.total)}
-                    </span>
-                    <strong
-                      className={`text-sm tabular-nums ${card.remaining === 0 ? "text-income" : ""}`}
-                    >
-                      {card.remaining === 0 ? "Listo" : money.format(card.remaining)}
+                    <strong className="text-sm tabular-nums">
+                      {money.format(loan.pending)}
                     </strong>
                   </Link>
                 </li>
               ))}
             </ul>
-          </section>
-        )}
-        {reservations && reservations.pending.length > 0 && (
-          <section className="bg-card rounded-2xl border p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="font-semibold">Compras por reservar</h2>
-                <p className="text-muted-foreground mt-1 text-xs">
-                  {reservations.pending.length} compra
-                  {reservations.pending.length === 1 ? "" : "s"} sin apartar del
-                  todo · las de pago más cercano primero
-                </p>
-              </div>
-              <ReceiptText
-                className="text-muted-foreground size-5 shrink-0"
-                aria-hidden
-              />
-            </div>
-            <ul className="divide-border mt-4 divide-y border-t">
-              {reservations.pending.slice(0, 5).map((purchase) => (
-                <li key={purchase.transactionId}>
-                  <Link
-                    href={`/accounts/${purchase.cardId}?section=reservas`}
-                    className="hover:bg-muted/50 flex items-center gap-3 rounded-lg py-2.5"
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm">
-                        {purchase.description || "Compra"}
-                      </span>
-                      <span className="text-muted-foreground block truncate text-xs">
-                        {purchase.cardName} · paga el{" "}
-                        {day.format(new Date(`${purchase.due}T00:00:00Z`))}
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-right">
-                      <strong className="block text-sm tabular-nums">
-                        {money.format(purchase.remaining)}
-                      </strong>
-                      <span className="text-muted-foreground block text-xs tabular-nums">
-                        de {money.format(purchase.amount)}
-                      </span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            {reservations.pending.length > 5 && (
-              <p className="text-muted-foreground mt-3 text-xs">
-                Y {reservations.pending.length - 5} más.
+          )}
+        </section>
+      ),
+    },
+    {
+      id: "reservas-tarjetas",
+      node: reservations && reservations.purchases > 0 && (
+        <section className="bg-card rounded-2xl border p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="font-semibold">Reservas de tarjetas</h2>
+              <p className="mt-3 text-2xl font-semibold tabular-nums">
+                {money.format(reservations.remaining)}
               </p>
-            )}
-          </section>
-        )}
+              <p className="text-muted-foreground mt-1 text-xs">
+                falta por apartar · {money.format(reservations.reserved)} de{" "}
+                {money.format(reservations.total)} en {reservations.purchases}{" "}
+                compra{reservations.purchases === 1 ? "" : "s"} de cortes sin
+                saldar
+              </p>
+            </div>
+            <CreditCard
+              className="text-muted-foreground size-5 shrink-0"
+              aria-hidden
+            />
+          </div>
+          <div
+            className="bg-muted mt-4 h-2 overflow-hidden rounded-full"
+            role="progressbar"
+            aria-label="Reservado del total de las tarjetas"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(reservedPercent)}
+          >
+            <div
+              className={`grow-x h-full rounded-full ${reservations.remaining === 0 ? "bg-income" : "bg-primary"}`}
+              style={{ width: `${reservedPercent}%` }}
+            />
+          </div>
+          <ul className="divide-border mt-4 divide-y border-t">
+            {reservations.cards.slice(0, 4).map((card) => (
+              <li key={card.cardId}>
+                <Link
+                  href={`/accounts/${card.cardId}?section=reservas`}
+                  className="hover:bg-muted/50 flex items-center gap-3 rounded-lg py-2.5"
+                >
+                  <span className="min-w-0 flex-1 truncate text-sm">
+                    {card.name}
+                  </span>
+                  <span className="text-muted-foreground text-xs tabular-nums">
+                    {money.format(card.reserved)} de {money.format(card.total)}
+                  </span>
+                  <strong
+                    className={`text-sm tabular-nums ${card.remaining === 0 ? "text-income" : ""}`}
+                  >
+                    {card.remaining === 0
+                      ? "Listo"
+                      : money.format(card.remaining)}
+                  </strong>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ),
+    },
+    {
+      id: "compras-por-reservar",
+      node: reservations && reservations.pending.length > 0 && (
+        <section className="bg-card rounded-2xl border p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="font-semibold">Compras por reservar</h2>
+              <p className="text-muted-foreground mt-1 text-xs">
+                {reservations.pending.length} compra
+                {reservations.pending.length === 1 ? "" : "s"} sin apartar del
+                todo · las de pago más cercano primero
+              </p>
+            </div>
+            <ReceiptText
+              className="text-muted-foreground size-5 shrink-0"
+              aria-hidden
+            />
+          </div>
+          <ul className="divide-border mt-4 divide-y border-t">
+            {reservations.pending.slice(0, 5).map((purchase) => (
+              <li key={purchase.transactionId}>
+                <Link
+                  href={`/accounts/${purchase.cardId}?section=reservas`}
+                  className="hover:bg-muted/50 flex items-center gap-3 rounded-lg py-2.5"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm">
+                      {purchase.description || "Compra"}
+                    </span>
+                    <span className="text-muted-foreground block truncate text-xs">
+                      {purchase.cardName} · paga el{" "}
+                      {day.format(new Date(`${purchase.due}T00:00:00Z`))}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <strong className="block text-sm tabular-nums">
+                      {money.format(purchase.remaining)}
+                    </strong>
+                    <span className="text-muted-foreground block text-xs tabular-nums">
+                      de {money.format(purchase.amount)}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {reservations.pending.length > 5 && (
+            <p className="text-muted-foreground mt-3 text-xs">
+              Y {reservations.pending.length - 5} más.
+            </p>
+          )}
+        </section>
+      ),
+    },
+    {
+      id: "metas",
+      node: (
         <section className="bg-card rounded-2xl border p-5">
           <div className="flex items-center justify-between gap-3">
             <h2 className="font-semibold">Metas y reservas</h2>
@@ -634,7 +776,11 @@ export default async function DashboardPage() {
               <ul className="mt-2 space-y-2">
                 {dueReserves.map(({ goal, plan }) => (
                   <li key={goal.id}>
-                    <QuickReserveForm goal={goal} amount={plan.perPayday} today={data.today} />
+                    <QuickReserveForm
+                      goal={goal}
+                      amount={plan.perPayday}
+                      today={data.today}
+                    />
                   </li>
                 ))}
               </ul>
@@ -644,20 +790,23 @@ export default async function DashboardPage() {
             <ul className="mt-3 space-y-3">
               {savings.goals.slice(0, 4).map((goal) => (
                 <li key={goal.id}>
-                  <Link href={`/${goal.type === "provision" ? "provisions" : "savings"}#${goal.id}`} className="block rounded-lg transition-opacity hover:opacity-75">
-                  <div className="flex justify-between gap-3 text-sm">
-                    <span>{goal.name}</span>
-                    <span>
-                      {money.format(contributed(goal))} /{" "}
-                      {money.format(goal.target_amount)}
-                    </span>
-                  </div>
-                  <progress
-                    aria-label={goal.name}
-                    max={goal.target_amount}
-                    value={Math.min(goal.target_amount, contributed(goal))}
-                    className="accent-primary mt-1 h-2 w-full"
-                  />
+                  <Link
+                    href={`/${goal.type === "provision" ? "provisions" : "savings"}#${goal.id}`}
+                    className="block rounded-lg transition-opacity hover:opacity-75"
+                  >
+                    <div className="flex justify-between gap-3 text-sm">
+                      <span>{goal.name}</span>
+                      <span>
+                        {money.format(contributed(goal))} /{" "}
+                        {money.format(goal.target_amount)}
+                      </span>
+                    </div>
+                    <progress
+                      aria-label={goal.name}
+                      max={goal.target_amount}
+                      value={Math.min(goal.target_amount, contributed(goal))}
+                      className="accent-primary mt-1 h-2 w-full"
+                    />
                   </Link>
                 </li>
               ))}
@@ -668,11 +817,14 @@ export default async function DashboardPage() {
             </p>
           )}
         </section>
-      </div>
-      <div className="grid min-w-0 gap-6 lg:grid-cols-3">
+      ),
+    },
+    {
+      id: "tendencia",
+      node: (
         <section
           aria-labelledby="monthly-trend-title"
-          className="bg-card min-w-0 rounded-2xl border p-5 sm:p-6 lg:col-span-3"
+          className="bg-card min-w-0 rounded-2xl border p-5 sm:p-6 lg:col-span-2"
         >
           <h2 id="monthly-trend-title" className="font-semibold">
             Ingresos y gastos
@@ -692,9 +844,11 @@ export default async function DashboardPage() {
             </div>
           )}
         </section>
-
-      </div>
-      <div className="grid gap-6 lg:grid-cols-2">
+      ),
+    },
+    {
+      id: "proximos",
+      node: (
         <section
           aria-labelledby="upcoming-title"
           className="bg-card rounded-2xl border p-5 sm:p-6"
@@ -718,30 +872,39 @@ export default async function DashboardPage() {
           ) : (
             <ul className="divide-border mt-4 divide-y">
               {upcoming.map((item) => (
-                <li
-                  key={`${item.kind}-${item.id}-${item.date}`}
-                >
-                  <Link href={item.kind === "card" ? `/accounts/${item.id.split(":")[0]}` : "/settings"} className="hover:bg-muted/50 flex items-center gap-3 rounded-lg py-3">
-                  <span className="bg-muted text-muted-foreground grid size-9 shrink-0 place-items-center rounded-xl">
-                    {item.kind === "card" ? (
-                      <CreditCard className="size-4" aria-hidden />
-                    ) : (
-                      <CalendarDays className="size-4" aria-hidden />
-                    )}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{item.name}</p>
-                    <p className="text-muted-foreground mt-0.5 text-xs">
-                      {day.format(new Date(`${item.date}T00:00:00Z`))} ·{" "}
-                      {item.kind === "card" ? "Pago de tarjeta" : "Recurrente"}
-                    </p>
-                  </div>
-                  <strong
-                    className={`shrink-0 text-sm tabular-nums ${item.amount > 0 ? "text-income" : "text-expense"}`}
+                <li key={`${item.kind}-${item.id}-${item.date}`}>
+                  <Link
+                    href={
+                      item.kind === "card"
+                        ? `/accounts/${item.id.split(":")[0]}`
+                        : "/settings"
+                    }
+                    className="hover:bg-muted/50 flex items-center gap-3 rounded-lg py-3"
                   >
-                    {item.amount > 0 ? "+" : "−"}
-                    {money.format(Math.abs(item.amount))}
-                  </strong>
+                    <span className="bg-muted text-muted-foreground grid size-9 shrink-0 place-items-center rounded-xl">
+                      {item.kind === "card" ? (
+                        <CreditCard className="size-4" aria-hidden />
+                      ) : (
+                        <CalendarDays className="size-4" aria-hidden />
+                      )}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">
+                        {item.name}
+                      </p>
+                      <p className="text-muted-foreground mt-0.5 text-xs">
+                        {day.format(new Date(`${item.date}T00:00:00Z`))} ·{" "}
+                        {item.kind === "card"
+                          ? "Pago de tarjeta"
+                          : "Recurrente"}
+                      </p>
+                    </div>
+                    <strong
+                      className={`shrink-0 text-sm tabular-nums ${item.amount > 0 ? "text-income" : "text-expense"}`}
+                    >
+                      {item.amount > 0 ? "+" : "−"}
+                      {money.format(Math.abs(item.amount))}
+                    </strong>
                   </Link>
                 </li>
               ))}
@@ -753,6 +916,11 @@ export default async function DashboardPage() {
             </p>
           )}
         </section>
+      ),
+    },
+    {
+      id: "flujo",
+      node: (
         <section
           aria-labelledby="cash-flow-title"
           className="bg-card rounded-2xl border p-5 sm:p-6"
@@ -761,7 +929,8 @@ export default async function DashboardPage() {
             Saldo previsto después de lo programado
           </h2>
           <p className="text-muted-foreground mt-1 text-xs">
-            Efectivo y bancos con los movimientos de los próximos 14 días; no descuenta lo apartado para metas.
+            Efectivo y bancos con los movimientos de los próximos 14 días; no
+            descuenta lo apartado para metas.
           </p>
           <div className="mt-5 flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -797,6 +966,53 @@ export default async function DashboardPage() {
             Este cálculo no incluye gastos o ingresos que aún no has programado.
           </p>
         </section>
+      ),
+    },
+  ];
+  return (
+    <div className="mx-auto w-full max-w-6xl min-w-0 space-y-6">
+      <header>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <p className="text-muted-foreground text-sm capitalize">
+            {month.format(new Date(`${data.today}T00:00:00Z`))}
+          </p>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button type="button" size="sm" variant="outline">
+                <GitCommitHorizontal aria-hidden /> Commit
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" aria-label="Commit de esta versión">
+              <p className="font-medium">Commit de esta versión</p>
+              {buildCommit ? (
+                <div className="grid gap-1">
+                  {buildCommitMessage && (
+                    <p className="text-sm wrap-anywhere">
+                      {buildCommitMessage}
+                    </p>
+                  )}
+                  <code className="text-muted-foreground text-xs select-all">
+                    {buildCommit}
+                  </code>
+                </div>
+              ) : (
+                <p className="text-muted-foreground">Commit no disponible.</p>
+              )}
+            </PopoverContent>
+          </Popover>
+        </div>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
+          Tu hogar, de un vistazo
+        </h1>
+        <p className="text-muted-foreground mt-2 text-sm">
+          Tus saldos, el movimiento del mes y lo que viene.
+        </p>
+      </header>
+      <UpcomingReminders />
+      <div className="grid gap-6 lg:grid-cols-2">
+        {sections.map(({ id, node }) => (
+          <Fragment key={id}>{node}</Fragment>
+        ))}
       </div>
     </div>
   );
