@@ -13,6 +13,11 @@ import { signCardImages } from "./card-image";
 import { todayInTimeZone } from "@/features/recurring/processing";
 import { initialFrom } from "./movement-window";
 import { MOVEMENT_COLUMNS } from "./movement-columns";
+import {
+  purchaseOptions,
+  type PurchaseOption,
+  type PurchaseLoans,
+} from "./purchase-options";
 import type { Database } from "@/lib/supabase/database.types";
 import { accountIdSchema } from "./schemas";
 import { collectPages } from "../exports/format";
@@ -70,14 +75,7 @@ export type TrackedPurchase = {
     | "automatic_transfer_id"
   >[];
 };
-export type PurchaseOption = {
-  id: string;
-  description: string;
-  date: string;
-  amount: number;
-  due: { close: string; date: string; expected: string };
-  loan: { lent: number; recovered: number; people: string[] } | null;
-};
+export type { PurchaseOption } from "./purchase-options";
 export type CardPaymentSummary = {
   id: string;
   date: string;
@@ -308,6 +306,7 @@ export async function getAccount(id: string) {
   let tracked: TrackedPurchase[] = [];
   let trackable: PurchaseOption[] = [];
   let cycleDates: (CycleDates & { note: string })[] = [];
+  let purchasesFrom: string | null = null;
   const canTransact = canAccess(
     profile.role,
     permissions,
@@ -555,6 +554,9 @@ export async function getAccount(id: string) {
         })),
       }));
       // Abonos a compras: lo que falta se calcula aquí con los pagos vinculados.
+      // Mismo criterio que el historial: tramos completos, no un número de
+      // filas, para que el corte más viejo que se ofrece esté entero.
+      purchasesFrom = initialFrom(today, account.statement_closing_day);
       const [tracks, recent] = await Promise.all([
         supabase
           .from("card_purchase_tracks")
@@ -566,8 +568,8 @@ export async function getAccount(id: string) {
           .eq("account_id", id)
           .eq("type", "expense")
           .eq("status", "posted")
-          .order("date", { ascending: false })
-          .limit(60),
+          .gte("date", purchasesFrom ?? "0001-01-01")
+          .order("date", { ascending: false }),
       ]);
       if (tracks.error || recent.error)
         throw new Error("No se pudieron cargar los abonos a compras.");
@@ -700,40 +702,15 @@ export async function getAccount(id: string) {
         ];
       });
       tracked.sort((a, b) => b.date.localeCompare(a.date));
-      const followed = new Set(tracks.data.map((t) => t.transaction_id));
-      trackable = (recent.data ?? [])
-        .filter((tx) => !followed.has(tx.id))
-        .map((tx) => {
-          const dates = purchaseStatementDates(
-            tx.date,
-            account.statement_closing_day!,
-            account.payment_due_day!,
-            null,
-          );
-          const cycle = statementCycleFor(
-            tx.date,
-            account.statement_closing_day!,
-            cycleDates,
-          );
-          if (cycle) {
-            dates.close = cycle.closesOn;
-            if (cycle.dueOn) dates.due = cycle.dueOn;
-          }
-          return {
-            id: tx.id,
-            description: tx.description,
-            date: tx.date,
-            amount: Number(tx.amount),
-            due: {
-              close: dates.close,
-              expected: cycle?.expectedClosesOn ?? dates.close,
-              date:
-                statements.find((item) => item.closesOn === dates.close)
-                  ?.dueOn ?? dates.due,
-            },
-            loan: loans[tx.id] ?? null,
-          };
-        });
+      trackable = purchaseOptions({
+        rows: recent.data ?? [],
+        followed: new Set(tracks.data.map((t) => t.transaction_id)),
+        closingDay: account.statement_closing_day!,
+        paymentDay: account.payment_due_day!,
+        cycleDates,
+        statements,
+        loans,
+      });
     }
   }
   // Cuenta donde se aparta el dinero de esta tarjeta y lo que queda libre en ella.
@@ -766,6 +743,7 @@ export async function getAccount(id: string) {
     payments,
     tracked,
     trackable,
+    purchasesFrom,
     canTransact,
     cycleDates,
     fundingAccount: fundingAccount

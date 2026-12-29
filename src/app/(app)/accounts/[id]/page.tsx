@@ -49,6 +49,7 @@ export default async function AccountPage({
     payments,
     tracked,
     trackable,
+    purchasesFrom,
     fundingAccount,
     fundingAvailable,
     cycleDates,
@@ -90,6 +91,7 @@ export default async function AccountPage({
         payments={payments}
         tracked={tracked}
         trackable={trackable}
+        purchasesFrom={purchasesFrom}
         fundingAccount={fundingAccount}
         fundingAvailable={fundingAvailable}
         cycleDates={cycleDates}

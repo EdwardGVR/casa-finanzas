@@ -84,6 +84,7 @@ type Props = {
   payments: CardPaymentSummary[];
   tracked: TrackedPurchase[];
   trackable: PurchaseOption[];
+  purchasesFrom: string | null;
   fundingAccount: { id: string; name: string } | null;
   fundingAvailable: number;
   cycleDates: CycleOverride[];
@@ -110,9 +111,13 @@ export function CreditCardDetail(props: Props) {
     // «abonos» era el nombre anterior de esta pestaña: los enlaces viejos siguen sirviendo.
     props.initialSection === "abonos"
       ? "reservas"
-      : ["summary", "installments", "reservas", "history", "movements"].includes(
-            props.initialSection ?? "",
-          )
+      : [
+            "summary",
+            "installments",
+            "reservas",
+            "history",
+            "movements",
+          ].includes(props.initialSection ?? "")
         ? props.initialSection!
         : "summary",
   );
@@ -206,8 +211,8 @@ export function CreditCardDetail(props: Props) {
               </div>
               {progress.rows.some((row) => row.needsReview) && (
                 <p className="bg-warning/10 text-warning rounded-xl p-3 text-xs">
-                  Revisa el estado de cuenta. Si el banco incluyó la primera cuota
-                  en otro mes, usa Corregir primer corte.
+                  Revisa el estado de cuenta. Si el banco incluyó la primera
+                  cuota en otro mes, usa Corregir primer corte.
                 </p>
               )}
               {plan.paid_installments > 0 && (
@@ -262,14 +267,27 @@ export function CreditCardDetail(props: Props) {
               </details>
               {editable && (
                 <details>
-                  <summary className="text-primary cursor-pointer text-sm">Corregir primer corte</summary>
-                  <ActionForm action={correctInstallmentFirstCut} label="Guardar corte" className="mt-3 grid gap-2"
-                    confirm="Se recalcularán las cuotas y sus abonos asignados. La compra y los pagos registrados se conservan.">
+                  <summary className="text-primary cursor-pointer text-sm">
+                    Corregir primer corte
+                  </summary>
+                  <ActionForm
+                    action={correctInstallmentFirstCut}
+                    label="Guardar corte"
+                    className="mt-3 grid gap-2"
+                    confirm="Se recalcularán las cuotas y sus abonos asignados. La compra y los pagos registrados se conservan."
+                  >
                     <input type="hidden" name="plan" value={plan.id} />
                     <input type="hidden" name="card" value={account.id} />
                     <label className="grid gap-1 text-sm">
                       Primer corte que incluyó la cuota según el banco
-                      <input type="date" name="close" defaultValue={plan.first_close} min={plan.purchase_date} required className="bg-background rounded-lg border px-3 py-2" />
+                      <input
+                        type="date"
+                        name="close"
+                        defaultValue={plan.first_close}
+                        min={plan.purchase_date}
+                        required
+                        className="bg-background rounded-lg border px-3 py-2"
+                      />
                     </label>
                   </ActionForm>
                 </details>
@@ -294,13 +312,13 @@ export function CreditCardDetail(props: Props) {
   return (
     <div className="mx-auto w-full max-w-5xl min-w-0 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-      <Link
-        href="/accounts"
-        className="text-muted-foreground hover:text-foreground text-sm"
-      >
-        ← Billetera
-      </Link>
-      {props.newMovement}
+        <Link
+          href="/accounts"
+          className="text-muted-foreground hover:text-foreground text-sm"
+        >
+          ← Billetera
+        </Link>
+        {props.newMovement}
       </div>
       <header
         className="bg-card relative overflow-hidden rounded-3xl border p-5 sm:p-7"
@@ -469,13 +487,13 @@ export function CreditCardDetail(props: Props) {
                   aria-label="Pago del corte"
                   max={Math.max(1, cut.bank.bankDue)}
                   value={cut.bank.paid}
-                  className={`bg-muted mt-3 h-2 w-full overflow-hidden rounded-full appearance-none [&::-webkit-progress-bar]:bg-muted ${settled ? "accent-income [&::-moz-progress-bar]:bg-income [&::-webkit-progress-value]:bg-income" : "accent-primary [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-value]:bg-primary"}`}
+                  className={`bg-muted [&::-webkit-progress-bar]:bg-muted mt-3 h-2 w-full appearance-none overflow-hidden rounded-full ${settled ? "accent-income [&::-moz-progress-bar]:bg-income [&::-webkit-progress-value]:bg-income" : "accent-primary [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-value]:bg-primary"}`}
                 />
               </>
             )}
             <p className="text-muted-foreground mt-3 text-xs">
-              Las cuotas asignadas a este corte aparecen en su detalle. Las futuras siguen
-              dentro de la deuda total.
+              Las cuotas asignadas a este corte aparecen en su detalle. Las
+              futuras siguen dentro de la deuda total.
             </p>
           </div>
         </div>
@@ -563,7 +581,10 @@ export function CreditCardDetail(props: Props) {
         {[
           ["summary", "Resumen"],
           ["installments", `Cuotas (${active.length})`],
-          ["reservas", `Reservas (${props.tracked.filter((t) => t.funded < t.amount).length})`],
+          [
+            "reservas",
+            `Reservas (${props.tracked.filter((t) => t.funded < t.amount).length})`,
+          ],
           ["history", "Historial"],
           ["movements", "Movimientos"],
         ].map(([value, label]) => (
@@ -578,238 +599,252 @@ export function CreditCardDetail(props: Props) {
         ))}
       </nav>
       <div key={section} className="tab-arrival space-y-4">
-      {section === "summary" && (
-        <section className="grid gap-4 sm:grid-cols-2">
-          <div className="bg-card rounded-2xl border p-5">
-            <h2 className="font-semibold">Compras a plazos</h2>
-            <p className="mt-3 text-2xl font-semibold">
-              {active.length} planes activos
-            </p>
-            <p className="text-muted-foreground mt-2 text-sm">
-              {money.format(estimate.future)} en cuotas futuras. Se pagan cuando
-              se incorporan a su corte.
-            </p>
-            <button
-              className={`${button} mt-4`}
-              onClick={() => setSection("installments")}
-            >
-              Ver cuotas y avance
-            </button>
-          </div>
-          <div className="bg-card rounded-2xl border p-5">
-            <h2 className="font-semibold">Tu último pago</h2>
-            {payments[0] ? (
-              <>
-                <p className="mt-3 text-2xl font-semibold">
-                  {money.format(payments[0].amount)}
-                </p>
-                <p className="text-muted-foreground mt-2 text-sm">
-                  {date(payments[0].date)} ·{" "}
-                  {payments[0].sources.map((item) => item.name).join(" + ")}
-                </p>
-                <button
-                  className={`${button} mt-4`}
-                  onClick={() => setSection("history")}
-                >
-                  Ver historial de pagos
-                </button>
-              </>
-            ) : (
-              <p className="text-muted-foreground mt-3 text-sm">
-                Todavía no hay pagos registrados.
+        {section === "summary" && (
+          <section className="grid gap-4 sm:grid-cols-2">
+            <div className="bg-card rounded-2xl border p-5">
+              <h2 className="font-semibold">Compras a plazos</h2>
+              <p className="mt-3 text-2xl font-semibold">
+                {active.length} planes activos
               </p>
-            )}
-          </div>
-        </section>
-      )}
-      {section === "reservas" && (
-        <CardTrackedPurchases
-          cardId={account.id}
-          tracked={props.tracked}
-          trackable={props.trackable}
-          paymentAccounts={props.paymentAccounts}
-          payments={payments}
-          today={today}
-          editable={editable}
-          canTransact={canTransact}
-          fundingAccount={props.fundingAccount}
-          fundingAvailable={props.fundingAvailable}
-          closingDay={account.statement_closing_day ?? 1}
-          cycleDates={props.cycleDates}
-        />
-      )}
-      {section === "installments" && (
-        <section className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold">Compras a plazos</h2>
-            {editable && (
+              <p className="text-muted-foreground mt-2 text-sm">
+                {money.format(estimate.future)} en cuotas futuras. Se pagan
+                cuando se incorporan a su corte.
+              </p>
               <button
-                className={primary}
-                onClick={() => setModal({ type: "installment" })}
+                className={`${button} mt-4`}
+                onClick={() => setSection("installments")}
               >
-                <Plus className="size-4" />
-                Añadir compra a plazos
+                Ver cuotas y avance
               </button>
-            )}
-          </div>
-          {active.length ? (
-            renderPlans(active)
-          ) : (
-            <p className="text-muted-foreground bg-card rounded-2xl border p-5">
-              No tienes compras a plazos pendientes.
-            </p>
-          )}
-          {finished.length > 0 && (
-            <details>
-              <summary className="text-income cursor-pointer py-2 text-sm font-medium">
-                Planes finalizados ({finished.length})
-              </summary>
-              <div className="mt-3">{renderPlans(finished)}</div>
-            </details>
-          )}
-        </section>
-      )}
-      {section === "history" && (
-        <section className="space-y-6">
-          <div className="space-y-3">
+            </div>
+            <div className="bg-card rounded-2xl border p-5">
+              <h2 className="font-semibold">Tu último pago</h2>
+              {payments[0] ? (
+                <>
+                  <p className="mt-3 text-2xl font-semibold">
+                    {money.format(payments[0].amount)}
+                  </p>
+                  <p className="text-muted-foreground mt-2 text-sm">
+                    {date(payments[0].date)} ·{" "}
+                    {payments[0].sources.map((item) => item.name).join(" + ")}
+                  </p>
+                  <button
+                    className={`${button} mt-4`}
+                    onClick={() => setSection("history")}
+                  >
+                    Ver historial de pagos
+                  </button>
+                </>
+              ) : (
+                <p className="text-muted-foreground mt-3 text-sm">
+                  Todavía no hay pagos registrados.
+                </p>
+              )}
+            </div>
+          </section>
+        )}
+        {section === "reservas" && (
+          <CardTrackedPurchases
+            cardId={account.id}
+            tracked={props.tracked}
+            trackable={props.trackable}
+            purchasesFrom={props.purchasesFrom}
+            paymentAccounts={props.paymentAccounts}
+            payments={payments}
+            today={today}
+            editable={editable}
+            canTransact={canTransact}
+            fundingAccount={props.fundingAccount}
+            fundingAvailable={props.fundingAvailable}
+            closingDay={account.statement_closing_day ?? 1}
+            cycleDates={props.cycleDates}
+          />
+        )}
+        {section === "installments" && (
+          <section className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold">Estados del banco</h2>
+              <h2 className="text-lg font-semibold">Compras a plazos</h2>
               {editable && (
                 <button
-                  className={button}
-                  onClick={() => setModal({ type: "statement" })}
+                  className={primary}
+                  onClick={() => setModal({ type: "installment" })}
                 >
-                  Registrar estado
+                  <Plus className="size-4" />
+                  Añadir compra a plazos
                 </button>
               )}
             </div>
-            {[...statements].reverse().map((item) => (
-              <article key={item.id} className="bg-card rounded-2xl border p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h3 className="font-semibold">Corte {date(item.closesOn)}</h3>
-                  <span
-                    className={
-                      item.status === "settled"
-                        ? "text-income text-sm"
-                        : "text-warning text-sm"
-                    }
-                  >
-                    {item.status === "settled"
-                      ? "Saldado"
-                      : item.status === "partial"
-                        ? "Parcial"
-                        : "Pendiente"}
-                  </span>
-                </div>
-                <p className="text-muted-foreground mt-1 text-sm">
-                  Fecha límite {date(item.dueOn)}
-                </p>
-                <div className="mt-2">
-                  <CycleDatesForm
-                    cardId={account.id}
-                    expected={cycleOf(item.closesOn)?.expectedClosesOn ?? item.closesOn}
-                    closesOn={item.closesOn}
-                    dueOn={item.dueOn}
-                    override={cycleOf(item.closesOn)}
-                    editable={editable}
-                  />
-                </div>
-                <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-                  {[
-                    ["Banco", item.bankDue],
-                    ["App", item.appTotal],
-                    ["Pagado", item.paid],
-                    ["Pendiente", item.unpaid],
-                  ].map(([label, amount]) => (
-                    <div key={String(label)}>
-                      <dt className="text-muted-foreground">{label}</dt>
-                      <dd className="mt-1 font-semibold tabular-nums">
-                        {money.format(Number(amount))}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-                <p className="text-muted-foreground mt-4 text-xs">
-                  {item.installments.length
-                    ? `${item.installments.filter((line) => line.status === "settled" && !line.needsReview).length} de ${item.installments.length} cuotas vinculadas cubiertas`
-                    : "Sin cuotas vinculadas a este corte"}
-                </p>
+            {active.length ? (
+              renderPlans(active)
+            ) : (
+              <p className="text-muted-foreground bg-card rounded-2xl border p-5">
+                No tienes compras a plazos pendientes.
+              </p>
+            )}
+            {finished.length > 0 && (
+              <details>
+                <summary className="text-income cursor-pointer py-2 text-sm font-medium">
+                  Planes finalizados ({finished.length})
+                </summary>
+                <div className="mt-3">{renderPlans(finished)}</div>
+              </details>
+            )}
+          </section>
+        )}
+        {section === "history" && (
+          <section className="space-y-6">
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-lg font-semibold">Estados del banco</h2>
                 {editable && (
                   <button
-                    className="text-primary mt-3 inline-flex min-h-9 items-center gap-2 text-sm"
-                    onClick={() =>
-                      setModal({ type: "statement", statement: item })
-                    }
+                    className={button}
+                    onClick={() => setModal({ type: "statement" })}
                   >
-                    <Pencil className="size-3.5" />
-                    Corregir estado
+                    Registrar estado
                   </button>
                 )}
-              </article>
-            ))}
-            {!statements.length && (
-              <p className="text-muted-foreground">
-                Aún no has confirmado estados del banco.
-              </p>
-            )}
-          </div>
-          <div className="space-y-3">
-            <h2 className="text-lg font-semibold">Pagos registrados</h2>
-            {payments.map((payment) => (
-              <article
-                key={payment.id}
-                className="bg-card space-y-3 rounded-2xl border p-5"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="font-semibold">
-                      {money.format(payment.amount)}
-                    </p>
-                    <p className="text-muted-foreground text-xs">
-                      {date(payment.date)}
-                    </p>
-                  </div>
-                  {editable && payment.canCorrect && (
-                    <button
-                      className={button}
-                      onClick={() => setModal({ type: "payment", payment })}
+              </div>
+              {[...statements].reverse().map((item) => (
+                <article
+                  key={item.id}
+                  className="bg-card rounded-2xl border p-5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h3 className="font-semibold">
+                      Corte {date(item.closesOn)}
+                    </h3>
+                    <span
+                      className={
+                        item.status === "settled"
+                          ? "text-income text-sm"
+                          : "text-warning text-sm"
+                      }
                     >
-                      <Pencil className="size-4" />
-                      Corregir pago
+                      {item.status === "settled"
+                        ? "Saldado"
+                        : item.status === "partial"
+                          ? "Parcial"
+                          : "Pendiente"}
+                    </span>
+                  </div>
+                  <p className="text-muted-foreground mt-1 text-sm">
+                    Fecha límite {date(item.dueOn)}
+                  </p>
+                  <div className="mt-2">
+                    <CycleDatesForm
+                      cardId={account.id}
+                      expected={
+                        cycleOf(item.closesOn)?.expectedClosesOn ??
+                        item.closesOn
+                      }
+                      closesOn={item.closesOn}
+                      dueOn={item.dueOn}
+                      override={cycleOf(item.closesOn)}
+                      editable={editable}
+                    />
+                  </div>
+                  <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+                    {[
+                      ["Banco", item.bankDue],
+                      ["App", item.appTotal],
+                      ["Pagado", item.paid],
+                      ["Pendiente", item.unpaid],
+                    ].map(([label, amount]) => (
+                      <div key={String(label)}>
+                        <dt className="text-muted-foreground">{label}</dt>
+                        <dd className="mt-1 font-semibold tabular-nums">
+                          {money.format(Number(amount))}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <p className="text-muted-foreground mt-4 text-xs">
+                    {item.installments.length
+                      ? `${item.installments.filter((line) => line.status === "settled" && !line.needsReview).length} de ${item.installments.length} cuotas vinculadas cubiertas`
+                      : "Sin cuotas vinculadas a este corte"}
+                  </p>
+                  {editable && (
+                    <button
+                      className="text-primary mt-3 inline-flex min-h-9 items-center gap-2 text-sm"
+                      onClick={() =>
+                        setModal({ type: "statement", statement: item })
+                      }
+                    >
+                      <Pencil className="size-3.5" />
+                      Corregir estado
                     </button>
                   )}
-                </div>
-                <ul className="space-y-1 text-sm">
-                  {payment.sources.map((source) => (
-                    <li key={source.id} className="flex justify-between gap-3">
-                      <span className="min-w-0 break-words">{source.name}</span>
-                      <strong className="shrink-0">
-                        {money.format(source.amount)}
-                      </strong>
-                    </li>
-                  ))}
-                </ul>
-                <p className="text-muted-foreground text-xs">
-                  {payment.allocations.length
-                    ? payment.allocations
-                        .map(
-                          (line) =>
-                            `Corte ${date(statements.find((item) => item.id === line.statementId)!.closesOn)}: ${money.format(line.amount)}`,
-                        )
-                        .join(" · ")
-                    : "Sin aplicar a un corte registrado"}
+                </article>
+              ))}
+              {!statements.length && (
+                <p className="text-muted-foreground">
+                  Aún no has confirmado estados del banco.
                 </p>
-              </article>
-            ))}
-            {!payments.length && (
-              <p className="text-muted-foreground">
-                Aún no hay pagos registrados.
-              </p>
-            )}
-          </div>
-        </section>
-      )}
-      {section === "movements" && props.movements}
+              )}
+            </div>
+            <div className="space-y-3">
+              <h2 className="text-lg font-semibold">Pagos registrados</h2>
+              {payments.map((payment) => (
+                <article
+                  key={payment.id}
+                  className="bg-card space-y-3 rounded-2xl border p-5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-semibold">
+                        {money.format(payment.amount)}
+                      </p>
+                      <p className="text-muted-foreground text-xs">
+                        {date(payment.date)}
+                      </p>
+                    </div>
+                    {editable && payment.canCorrect && (
+                      <button
+                        className={button}
+                        onClick={() => setModal({ type: "payment", payment })}
+                      >
+                        <Pencil className="size-4" />
+                        Corregir pago
+                      </button>
+                    )}
+                  </div>
+                  <ul className="space-y-1 text-sm">
+                    {payment.sources.map((source) => (
+                      <li
+                        key={source.id}
+                        className="flex justify-between gap-3"
+                      >
+                        <span className="min-w-0 break-words">
+                          {source.name}
+                        </span>
+                        <strong className="shrink-0">
+                          {money.format(source.amount)}
+                        </strong>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-muted-foreground text-xs">
+                    {payment.allocations.length
+                      ? payment.allocations
+                          .map(
+                            (line) =>
+                              `Corte ${date(statements.find((item) => item.id === line.statementId)!.closesOn)}: ${money.format(line.amount)}`,
+                          )
+                          .join(" · ")
+                      : "Sin aplicar a un corte registrado"}
+                  </p>
+                </article>
+              ))}
+              {!payments.length && (
+                <p className="text-muted-foreground">
+                  Aún no hay pagos registrados.
+                </p>
+              )}
+            </div>
+          </section>
+        )}
+        {section === "movements" && props.movements}
       </div>
       <Dialog
         open={Boolean(modal)}
