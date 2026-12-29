@@ -14,6 +14,7 @@ import javax.crypto.*
 import javax.crypto.spec.GCMParameterSpec
 import javax.net.ssl.HttpsURLConnection
 
+const val HOST="https://casa-finanzas-sigma.vercel.app"
 val worker=Executors.newSingleThreadExecutor()
 val Context.prefs get()=getSharedPreferences("companion",Context.MODE_PRIVATE)
 private const val alias="quipu-android"
@@ -35,7 +36,7 @@ private fun openKey(value:String)=Cipher.getInstance("AES/GCM/NoPadding").run {
     String(doFinal(bytes,12,bytes.size-12),Charsets.UTF_8)
 }
 fun send(key:String,source:String,text:String):Int {
-    val conn=URL("https://casa-finanzas-six.vercel.app/api/captures").openConnection() as HttpsURLConnection
+    val conn=URL("$HOST/api/captures").openConnection() as HttpsURLConnection
     return try {
         conn.instanceFollowRedirects=false
         conn.connectTimeout=10000

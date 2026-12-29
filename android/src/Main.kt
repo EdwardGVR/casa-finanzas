@@ -74,7 +74,8 @@ class Main:Activity(){
                     msg.text="Verificando…"
                     worker.execute{
                         val result=runCatching{
-                            if(send(key,"wallet","QUIPU_CHECK")!=204)error("invalid")
+                            val code=send(key,"wallet","QUIPU_CHECK")
+                            if(code!=204)error("HTTP $code")
                             seal(key)
                         }
                         runOnUiThread{
@@ -83,7 +84,12 @@ class Main:Activity(){
                                 prefs.edit().putString("key",it).apply()
                                 field.setText("")
                                 render()
-                            }.onFailure{msg.text="No se pudo vincular. Revisa la conexión y la clave de Android."}
+                            }.onFailure{msg.text=when(it.message){
+                                "HTTP 401"->"Quipu no reconoce esta clave. Genera una nueva y cópiala."
+                                "HTTP 403"->"Esa clave no es de Android. Genérala en «Android · SMS y Google Wallet»."
+                                "HTTP 503"->"Quipu no pudo consultar su base de datos. Inténtalo más tarde."
+                                else->"Sin respuesta de Quipu ("+(it.message?:"error de red")+"). Revisa la conexión."
+                            }}
                         }
                     }
                 }
@@ -102,7 +108,7 @@ class Main:Activity(){
             }
             access=button("Permitir notificaciones"){startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}
             status=label("")
-            button("Abrir Movimientos"){startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://casa-finanzas-six.vercel.app/transactions")))}
+            button("Abrir Movimientos"){startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse("$HOST/transactions")))}
             button("Desvincular este teléfono"){
                 prefs.edit().clear().apply()
                 render()

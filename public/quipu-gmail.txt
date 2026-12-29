@@ -88,7 +88,7 @@ function revisar(){
       const body=extracto(sender,text);
       if(!body&&sender===senders[1]&&/transfer\s*365/i.test(text))pendientes++;
       if(!body||/(?:\d[ -]?){13,19}|\b(c[oó]digo|clave|OTP|PIN|CVV)\b/i.test(body))continue;
-      const r=UrlFetchApp.fetch("https://casa-finanzas-six.vercel.app/api/captures",{method:"post",followRedirects:false,muteHttpExceptions:true,contentType:"text/plain; charset=UTF-8",headers:{Authorization:"Bearer "+key,"X-Quipu-Source":"gmail"},payload:body});
+      const r=UrlFetchApp.fetch("https://casa-finanzas-sigma.vercel.app/api/captures",{method:"post",followRedirects:false,muteHttpExceptions:true,contentType:"text/plain; charset=UTF-8",headers:{Authorization:"Bearer "+key,"X-Quipu-Source":"gmail"},payload:body});
       if(r.getResponseCode()===422){pendientes++;continue;}
       if(r.getResponseCode()!==204)throw Error("Quipu HTTP "+r.getResponseCode());
       enviados++;
