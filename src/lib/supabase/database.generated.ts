@@ -421,6 +421,38 @@ export type Database = {
         };
         Relationships: [];
       };
+      dashboard_preferences: {
+        Row: {
+          card_order: string[];
+          hidden: string[];
+          household_id: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          card_order?: string[];
+          hidden?: string[];
+          household_id: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          card_order?: string[];
+          hidden?: string[];
+          household_id?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "dashboard_preferences_user_id_household_id_fkey";
+            columns: ["user_id", "household_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id", "household_id"];
+          },
+        ];
+      };
       card_cycle_dates: {
         Row: {
           card_id: string;

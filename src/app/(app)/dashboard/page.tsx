@@ -33,11 +33,14 @@ import {
 } from "@/features/dashboard/summary";
 import { dashboardPriorities } from "@/features/dashboard/priorities";
 import type { DashboardSectionId } from "@/features/dashboard/sections";
+import { arrangeSections } from "@/features/dashboard/layout";
+import { DashboardLayoutDialog } from "@/features/dashboard/components/layout-dialog";
 import { getDashboardBudgets } from "@/features/budgets/queries";
 import { budgetProgress } from "@/features/budgets/schemas";
 import {
   getDashboardSavings,
   getDashboardReservations,
+  getDashboardLayout,
 } from "@/features/dashboard/queries";
 import { CardArtwork } from "@/features/accounts/components/card-artwork";
 import { UpcomingReminders } from "@/features/dashboard/components/upcoming-reminders";
@@ -74,15 +77,17 @@ const summaryAmount =
 
 export default async function DashboardPage() {
   const { supabase } = await requireModule("dashboard");
-  const [data, budgets, savings, staged, reservations] = await Promise.all([
-    getAnalytics("dashboard"),
-    getAnalyticsToday().then((today) =>
-      getDashboardBudgets(`${today.slice(0, 7)}-01`),
-    ),
-    getDashboardSavings(),
-    supabase.rpc("staged_purchase_totals"),
-    getDashboardReservations(),
-  ]);
+  const [data, budgets, savings, staged, reservations, layout] =
+    await Promise.all([
+      getAnalytics("dashboard"),
+      getAnalyticsToday().then((today) =>
+        getDashboardBudgets(`${today.slice(0, 7)}-01`),
+      ),
+      getDashboardSavings(),
+      supabase.rpc("staged_purchase_totals"),
+      getDashboardReservations(),
+      getDashboardLayout(),
+    ]);
   // Cuánto del gasto seguido ya está apartado, para la barra de Reservas.
   const reservedPercent =
     reservations && reservations.total > 0
@@ -969,6 +974,11 @@ export default async function DashboardPage() {
       ),
     },
   ];
+  // El catálogo define el orden base; la preferencia del usuario lo ajusta.
+  const byId = new Map(sections.map((section) => [section.id, section.node]));
+  const visible = arrangeSections(layout).flatMap((id) =>
+    byId.has(id) ? [{ id, node: byId.get(id) }] : [],
+  );
   return (
     <div className="mx-auto w-full max-w-6xl min-w-0 space-y-6">
       <header>
@@ -1000,6 +1010,7 @@ export default async function DashboardPage() {
               )}
             </PopoverContent>
           </Popover>
+          <DashboardLayoutDialog layout={layout} />
         </div>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
           Tu hogar, de un vistazo
@@ -1010,7 +1021,7 @@ export default async function DashboardPage() {
       </header>
       <UpcomingReminders />
       <div className="grid gap-6 lg:grid-cols-2">
-        {sections.map(({ id, node }) => (
+        {visible.map(({ id, node }) => (
           <Fragment key={id}>{node}</Fragment>
         ))}
       </div>

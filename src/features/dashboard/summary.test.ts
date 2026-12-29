@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { accountNetWorth, cashFlowPoints, spendableBalance, availableNetWorth } from "./summary";
+import {
+  accountNetWorth,
+  cashFlowPoints,
+  spendableBalance,
+  availableNetWorth,
+} from "./summary";
 
 describe("dashboard summary", () => {
   it("muestra el patrimonio menos lo apartado y lo recupera al retirar", () => {
@@ -9,11 +14,25 @@ describe("dashboard summary", () => {
     expect(availableNetWorth(100.01, 200.02)).toBe(-100.01);
   });
   it("descuenta lo apartado de las cuentas líquidas sin afectar el patrimonio", () => {
-    const accounts = [{ id: "multi", type: "savings", balance: 400 }, { id: "investment", type: "investment", balance: 500 }];
-    const goals = [{ account_id: "multi", balance: 200 }, { account_id: "investment", balance: 100 }, { account_id: null, balance: 50 }];
-    expect(spendableBalance(accounts, goals)).toEqual({ liquid: 400, reserved: 200, available: 200 });
+    const accounts = [
+      { id: "multi", type: "savings", balance: 400 },
+      { id: "investment", type: "investment", balance: 500 },
+    ];
+    const goals = [
+      { account_id: "multi", balance: 200 },
+      { account_id: "investment", balance: 100 },
+      { account_id: null, balance: 50 },
+    ];
+    expect(spendableBalance(accounts, goals)).toEqual({
+      liquid: 400,
+      reserved: 200,
+      available: 200,
+    });
     expect(accountNetWorth(accounts)).toBe(900);
-    expect(spendableBalance(accounts, [{ account_id: "multi", balance: 150 }]).available).toBe(250);
+    expect(
+      spendableBalance(accounts, [{ account_id: "multi", balance: 150 }])
+        .available,
+    ).toBe(250);
   });
   it("subtracts card debt from account assets", () => {
     expect(
@@ -27,8 +46,11 @@ describe("dashboard summary", () => {
 
   it("descuenta la provisión virtual del disponible sin reducir el saldo de la cuenta", () => {
     const accounts = [{ id: "bank", type: "savings", balance: 100 }];
-    expect(spendableBalance(accounts, [{ account_id: null, type: "provision", balance: 20 }]))
-      .toEqual({ liquid: 100, reserved: 20, available: 80 });
+    expect(
+      spendableBalance(accounts, [
+        { account_id: null, type: "provision", balance: 20 },
+      ]),
+    ).toEqual({ liquid: 100, reserved: 20, available: 80 });
     expect(accountNetWorth(accounts)).toBe(100);
   });
 
@@ -39,12 +61,17 @@ describe("dashboard summary", () => {
     { cash: 925, balance: 575, futureInstallments: 400, worth: 750 },
     { cash: 700, balance: 350, futureInstallments: 400, worth: 700 },
     { cash: 300, balance: -50, futureInstallments: 400, worth: 350 },
-  ])("counts posted card debt with $futureInstallments in future installments and $balance in card balance", ({ cash, balance, futureInstallments, worth }) => {
-    expect(accountNetWorth([
-      { type: "checking", balance: cash },
-      { type: "credit_card", balance, futureInstallments },
-    ])).toBe(worth);
-  });
+  ])(
+    "counts posted card debt with $futureInstallments in future installments and $balance in card balance",
+    ({ cash, balance, futureInstallments, worth }) => {
+      expect(
+        accountNetWorth([
+          { type: "checking", balance: cash },
+          { type: "credit_card", balance, futureInstallments },
+        ]),
+      ).toBe(worth);
+    },
+  );
 
   it("projects signed payments by day from cash and bank balances", () => {
     expect(

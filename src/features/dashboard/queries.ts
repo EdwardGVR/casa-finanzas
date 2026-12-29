@@ -6,6 +6,7 @@ import { savingsSnapshotSchema } from "@/features/savings/schemas";
 import { summarizeReservations } from "@/features/accounts/reservations";
 import { statementSettlementStatus } from "@/features/accounts/card-settlement";
 import type { CycleDates } from "@/features/finance/statement-label";
+import { parseLayout, type DashboardLayout } from "./layout";
 export async function getDashboardSavings() {
   const { supabase } = await requireModule("dashboard");
   const [loans, goals] = await Promise.all([
@@ -40,32 +41,49 @@ export async function getDashboardReservations() {
     throw new Error("No se pudo cargar el estado de las reservas.");
   const usable = (cards.data ?? []).flatMap((card) =>
     card.statement_closing_day && card.payment_due_day
-      ? [{
-          id: card.id,
-          name: card.name,
-          closingDay: card.statement_closing_day,
-          paymentDay: card.payment_due_day,
-        }]
+      ? [
+          {
+            id: card.id,
+            name: card.name,
+            closingDay: card.statement_closing_day,
+            paymentDay: card.payment_due_day,
+          },
+        ]
       : [],
   );
   const known = new Set(usable.map((card) => card.id));
   const rows = (tracks.data ?? []).filter((track) => known.has(track.card_id));
   if (!rows.length)
-    return { total: 0, reserved: 0, remaining: 0, purchases: 0, cards: [], pending: [] };
+    return {
+      total: 0,
+      reserved: 0,
+      remaining: 0,
+      purchases: 0,
+      cards: [],
+      pending: [],
+    };
 
   const [purchases, funding, settled, cycles] = await Promise.all([
     supabase
       .from("transactions")
       .select("id,description,amount,date")
-      .in("id", rows.map((track) => track.transaction_id)),
+      .in(
+        "id",
+        rows.map((track) => track.transaction_id),
+      ),
     supabase
       .from("card_purchase_funding")
       .select("track_id,amount")
-      .in("track_id", rows.map((track) => track.id)),
+      .in(
+        "track_id",
+        rows.map((track) => track.id),
+      ),
     // «Saldado» no es una columna: sale de comparar lo abonado con bank_cash_due.
     supabase
       .from("card_statements")
-      .select("card_id,closes_on,due_on,bank_cash_due,card_statement_allocations(amount)")
+      .select(
+        "card_id,closes_on,due_on,bank_cash_due,card_statement_allocations(amount)",
+      )
       .in("card_id", [...known]),
     supabase
       .from("card_cycle_dates")
@@ -98,15 +116,17 @@ export async function getDashboardReservations() {
     tracks: rows.flatMap((track) => {
       const tx = byId.get(track.transaction_id);
       return tx
-        ? [{
-            cardId: track.card_id,
-            transactionId: tx.id,
-            description: tx.description,
-            date: tx.date,
-            amount: Number(tx.amount),
-            funded: amountByTrack.get(track.id) ?? 0,
-            assignedClose: track.assigned_closes_on,
-          }]
+        ? [
+            {
+              cardId: track.card_id,
+              transactionId: tx.id,
+              description: tx.description,
+              date: tx.date,
+              amount: Number(tx.amount),
+              funded: amountByTrack.get(track.id) ?? 0,
+              assignedClose: track.assigned_closes_on,
+            },
+          ]
         : [];
     }),
     statements: (settled.data ?? []).map((row) => {
@@ -127,4 +147,17 @@ export async function getDashboardReservations() {
     }),
     cycles: byCard,
   });
+}
+
+// Preferencia personal de Inicio. Si no hay fila, el catálogo manda tal cual.
+export async function getDashboardLayout(): Promise<DashboardLayout> {
+  const { supabase, profile } = await requireModule("dashboard");
+  const { data } = await supabase
+    .from("dashboard_preferences")
+    .select("card_order,hidden")
+    .eq("user_id", profile.id)
+    .maybeSingle();
+  return parseLayout(
+    data ? { order: data.card_order, hidden: data.hidden } : null,
+  );
 }
