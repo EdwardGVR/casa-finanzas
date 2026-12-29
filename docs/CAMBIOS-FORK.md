@@ -189,7 +189,7 @@ Se dibuja a mano sobre un canvas, como ya hacía la cuenta repartida (`src/featu
 
 El reparto de responsabilidades es lo que hace esto mantenible: `share-card.ts` decide **qué dice** la imagen y es una función pura con tests —ahí están los textos, las cifras y el estado, que es lo que hay que acertar—, y `share-image.ts` solo **la pinta**. El alto se calcula midiendo el texto ya partido en líneas, así que una nota larga o un nombre de ítem que no cabe no se salen de la tarjeta.
 
-### 4.7 Los movimientos de una cuenta se cargan por corte, no por número de filas (`<commit>`)
+### 4.7 Los movimientos de una cuenta se cargan por corte, no por número de filas (`0e50343`)
 
 La lista de movimientos de una cuenta cargaba **las 50 transacciones más recientes** y las agrupaba por día, mes o corte. En una tarjeta con mucho movimiento esas 50 filas no llegan a cubrir dos meses, así que los cortes anteriores sencillamente no existían para la pantalla —los cortes no se guardan, se derivan de las transacciones cargadas— y el más antiguo que se veía estaba **a medias, sin avisar**.
 
