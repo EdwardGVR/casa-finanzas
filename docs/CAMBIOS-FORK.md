@@ -181,6 +181,14 @@ Cambio puramente visual: la curvatura base pasa de `0.875rem` a `0.5rem` en `src
 
 Para volver atrás o ajustarlo basta esa línea. Los pocos radios fijos que hay en el proyecto —la casilla, la flecha del tooltip, las muestras de color de los gráficos— son de 2 a 4 px y no dependen del token, deliberadamente: a ese tamaño un radio proporcional se vería como un error de renderizado.
 
+### 4.6 Compartir un préstamo como imagen (`<commit>`)
+
+Un botón en la tarjeta del préstamo arma un PNG con su detalle —pendiente, prestado y recuperado, fechas, notas y, si hay compras vinculadas, cada ítem con sus abonos— y lo pasa al menú de compartir del sistema (`navigator.share` con `files`), o lo descarga donde eso no exista.
+
+Se dibuja a mano sobre un canvas, como ya hacía la cuenta repartida (`src/features/splits/statement.ts`), en lugar de rasterizar el DOM con una dependencia tipo `html2canvas`. Dos razones: la imagen no depende del tema ni del ancho de pantalla de quien la comparte, y el proyecto no suma ~40 KB de JavaScript para algo que se usa de vez en cuando. El módulo que dibuja se carga con `import()` al pulsar el botón, no antes.
+
+El reparto de responsabilidades es lo que hace esto mantenible: `share-card.ts` decide **qué dice** la imagen y es una función pura con tests —ahí están los textos, las cifras y el estado, que es lo que hay que acertar—, y `share-image.ts` solo **la pinta**. El alto se calcula midiendo el texto ya partido en líneas, así que una nota larga o un nombre de ítem que no cabe no se salen de la tarjeta.
+
 ---
 
 ## 5. Si vas a hacer fork de este repositorio

@@ -20,6 +20,7 @@ import { LoanRepaymentHistory } from "./loan-repayment-history";
 import { PersonStatementDialog } from "./person-statement-dialog";
 import { LoanPurchaseReferences } from "./loan-purchase-references";
 import { LoanDisclosure } from "./loan-disclosure";
+import { ShareLoanButton } from "./share-loan-button";
 import { useSearchParams } from "next/navigation";
 import { formatUSD } from "@/lib/format";
 import { decimalToCents } from "@/features/finance/balances";
@@ -61,8 +62,12 @@ function LoanCard({
           </span>
         </h3>
         <div className="flex shrink-0 items-center gap-2">
-          <span className={`inline-flex items-center gap-1 text-sm ${loan.status === "paid" ? "text-income" : ""}`}>
-            {loan.status === "paid" && <CircleCheck className="size-4" aria-hidden />}
+          <span
+            className={`inline-flex items-center gap-1 text-sm ${loan.status === "paid" ? "text-income" : ""}`}
+          >
+            {loan.status === "paid" && (
+              <CircleCheck className="size-4" aria-hidden />
+            )}
             {loan.status === "paid"
               ? owed
                 ? "Pagada"
@@ -73,6 +78,12 @@ function LoanCard({
                   ? "Vencido"
                   : "Activo"}
           </span>
+          <ShareLoanButton
+            loan={loan}
+            person={person}
+            linked={!!linked}
+            timezone={data.timezone}
+          />
           {data.canOperate && loan.status !== "written_off" && (
             <LoanDisclosure
               className="relative"
@@ -247,13 +258,27 @@ function LoanCard({
             >
               <div className="mt-3">
                 {!owed && data.canViewTransactions && (
-                  <LoadedLoanItems key={`${itemsKey}-references`} loanId={loan.id} references>
-                    {(items) => items.some((item) => item.pendingCents > 0) && (
-                      <div className="mb-4 rounded-xl border p-3">
-                        <h4 className="mb-2 text-sm font-medium">Abonar a ítems de compras vinculadas</h4>
-                        <RepayLoanForm loan={loan} items={items} today={data.today} accounts={data.depositAccounts} references />
-                      </div>
-                    )}
+                  <LoadedLoanItems
+                    key={`${itemsKey}-references`}
+                    loanId={loan.id}
+                    references
+                  >
+                    {(items) =>
+                      items.some((item) => item.pendingCents > 0) && (
+                        <div className="mb-4 rounded-xl border p-3">
+                          <h4 className="mb-2 text-sm font-medium">
+                            Abonar a ítems de compras vinculadas
+                          </h4>
+                          <RepayLoanForm
+                            loan={loan}
+                            items={items}
+                            today={data.today}
+                            accounts={data.depositAccounts}
+                            references
+                          />
+                        </div>
+                      )
+                    }
                   </LoadedLoanItems>
                 )}
                 {owed ? (
@@ -292,7 +317,13 @@ function LoanCard({
         name={person?.name ?? loan.debtor}
         timezone={data.timezone}
         borrowed={owed}
-        accounts={data.canOperate ? (owed ? data.sourceAccounts : data.depositAccounts) : []}
+        accounts={
+          data.canOperate
+            ? owed
+              ? data.sourceAccounts
+              : data.depositAccounts
+            : []
+        }
       />
       {data.canOperate && <DeleteLoanForm loan={loan} />}
     </article>
@@ -570,129 +601,132 @@ export function LoansView({
           )}
         </NewLoanDialog>
       </div>
-      <div key={byPerson ? "people" : owed ? "owed" : "lent"} className="tab-arrival space-y-4">
-      {byPerson ? (
-        <LoansByPerson data={data} />
-      ) : (
-        <>
-          <ExportButtons target="loans" />
-          <div className="grid gap-3 sm:grid-cols-3">
-            {[
-              {
-                name: owed ? "Me prestaron" : "Prestado",
-                value: loans.reduce(
-                  (n, l) => n + (owed ? l.amount : l.lent),
-                  0,
-                ),
-              },
-              {
-                name: owed ? "Abonado" : "Recuperado",
-                value: loans.reduce((n, l) => n + l.recovered, 0),
-              },
-              {
-                name: owed ? "Pendiente por pagar" : "Pendiente por cobrar",
-                value: loans.reduce((n, l) => n + l.pending, 0),
-              },
-            ].map((item) => (
-              <section
-                key={item.name}
-                className="bg-card rounded-2xl border p-5"
-              >
-                <h2 className="text-muted-foreground text-sm">{item.name}</h2>
-                <p className="mt-3 text-2xl font-semibold tabular-nums">
-                  {formatUSD(item.value)}
-                </p>
-              </section>
-            ))}
-          </div>
-          <div>
-            <section className="space-y-4" aria-label="Préstamos">
-              <FilterPanel>
-                <form
-                  key={`${owed}-${filter}-${sort}`}
-                  className="flex flex-wrap items-end gap-3"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    const query = new URLSearchParams();
-                    new FormData(event.currentTarget).forEach((value, name) =>
-                      query.set(name, String(value)),
-                    );
-                    window.history.pushState(null, "", `/loans?${query}`);
-                  }}
+      <div
+        key={byPerson ? "people" : owed ? "owed" : "lent"}
+        className="tab-arrival space-y-4"
+      >
+        {byPerson ? (
+          <LoansByPerson data={data} />
+        ) : (
+          <>
+            <ExportButtons target="loans" />
+            <div className="grid gap-3 sm:grid-cols-3">
+              {[
+                {
+                  name: owed ? "Me prestaron" : "Prestado",
+                  value: loans.reduce(
+                    (n, l) => n + (owed ? l.amount : l.lent),
+                    0,
+                  ),
+                },
+                {
+                  name: owed ? "Abonado" : "Recuperado",
+                  value: loans.reduce((n, l) => n + l.recovered, 0),
+                },
+                {
+                  name: owed ? "Pendiente por pagar" : "Pendiente por cobrar",
+                  value: loans.reduce((n, l) => n + l.pending, 0),
+                },
+              ].map((item) => (
+                <section
+                  key={item.name}
+                  className="bg-card rounded-2xl border p-5"
                 >
-                  {owed && <input type="hidden" name="tab" value="debo" />}
-                  <label className="grid gap-1 text-sm" htmlFor="loan-filter">
-                    Ver
-                    <select
-                      id="loan-filter"
-                      name="filter"
-                      defaultValue={filter}
-                      className="border-input bg-background h-10 rounded-lg border px-3 text-sm"
-                    >
-                      <option value="all">Pendientes</option>
-                      <option value="active">Activos sin abonos</option>
-                      <option value="partial">Parciales</option>
-                      <option value="paid">Pagados</option>
-                    </select>
-                  </label>
-                  <label className="grid gap-1 text-sm" htmlFor="loan-sort">
-                    Ordenar por
-                    <select
-                      id="loan-sort"
-                      name="sort"
-                      defaultValue={sort}
-                      className="border-input bg-background h-10 rounded-lg border px-3 text-sm"
-                    >
-                      {loanSortOptions.map(([value, label]) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button className="bg-primary text-primary-foreground h-10 rounded-lg px-4 text-sm font-medium">
-                    Aplicar
-                  </button>
-                </form>
-              </FilterPanel>
-              <div className="flex items-center justify-between gap-3 pt-2">
-                <h2 className="font-semibold">
-                  {owed ? "Por pagar" : "Por cobrar"}
-                </h2>
-                <span className="text-muted-foreground text-sm">
-                  {organized.current.length}
-                </span>
-              </div>
-              {filter !== "paid" &&
-                (organized.current.length ? (
-                  organized.current.map((loan) => (
-                    <LoanCard key={loan.id} loan={loan} data={data} />
-                  ))
-                ) : (
-                  <p className="bg-card text-muted-foreground rounded-2xl border p-6 text-sm">
-                    {owed
-                      ? "No debes nada en este filtro."
-                      : "No hay préstamos en este filtro."}
+                  <h2 className="text-muted-foreground text-sm">{item.name}</h2>
+                  <p className="mt-3 text-2xl font-semibold tabular-nums">
+                    {formatUSD(item.value)}
                   </p>
-                ))}
-              {filter === "paid" && !organized.paid.length && (
-                <p className="bg-card text-muted-foreground rounded-2xl border p-6 text-sm">
-                  No hay registros saldados ni incobrables.
-                </p>
-              )}
-              <LoanHistory
-                loans={organized.paid}
-                data={data}
-                title={
-                  owed
-                    ? "Deudas pagadas e incobrables"
-                    : "Préstamos saldados e incobrables"
-                }
-              />
-            </section>
-          </div>
-        </>
-      )}
+                </section>
+              ))}
+            </div>
+            <div>
+              <section className="space-y-4" aria-label="Préstamos">
+                <FilterPanel>
+                  <form
+                    key={`${owed}-${filter}-${sort}`}
+                    className="flex flex-wrap items-end gap-3"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const query = new URLSearchParams();
+                      new FormData(event.currentTarget).forEach((value, name) =>
+                        query.set(name, String(value)),
+                      );
+                      window.history.pushState(null, "", `/loans?${query}`);
+                    }}
+                  >
+                    {owed && <input type="hidden" name="tab" value="debo" />}
+                    <label className="grid gap-1 text-sm" htmlFor="loan-filter">
+                      Ver
+                      <select
+                        id="loan-filter"
+                        name="filter"
+                        defaultValue={filter}
+                        className="border-input bg-background h-10 rounded-lg border px-3 text-sm"
+                      >
+                        <option value="all">Pendientes</option>
+                        <option value="active">Activos sin abonos</option>
+                        <option value="partial">Parciales</option>
+                        <option value="paid">Pagados</option>
+                      </select>
+                    </label>
+                    <label className="grid gap-1 text-sm" htmlFor="loan-sort">
+                      Ordenar por
+                      <select
+                        id="loan-sort"
+                        name="sort"
+                        defaultValue={sort}
+                        className="border-input bg-background h-10 rounded-lg border px-3 text-sm"
+                      >
+                        {loanSortOptions.map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button className="bg-primary text-primary-foreground h-10 rounded-lg px-4 text-sm font-medium">
+                      Aplicar
+                    </button>
+                  </form>
+                </FilterPanel>
+                <div className="flex items-center justify-between gap-3 pt-2">
+                  <h2 className="font-semibold">
+                    {owed ? "Por pagar" : "Por cobrar"}
+                  </h2>
+                  <span className="text-muted-foreground text-sm">
+                    {organized.current.length}
+                  </span>
+                </div>
+                {filter !== "paid" &&
+                  (organized.current.length ? (
+                    organized.current.map((loan) => (
+                      <LoanCard key={loan.id} loan={loan} data={data} />
+                    ))
+                  ) : (
+                    <p className="bg-card text-muted-foreground rounded-2xl border p-6 text-sm">
+                      {owed
+                        ? "No debes nada en este filtro."
+                        : "No hay préstamos en este filtro."}
+                    </p>
+                  ))}
+                {filter === "paid" && !organized.paid.length && (
+                  <p className="bg-card text-muted-foreground rounded-2xl border p-6 text-sm">
+                    No hay registros saldados ni incobrables.
+                  </p>
+                )}
+                <LoanHistory
+                  loans={organized.paid}
+                  data={data}
+                  title={
+                    owed
+                      ? "Deudas pagadas e incobrables"
+                      : "Préstamos saldados e incobrables"
+                  }
+                />
+              </section>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

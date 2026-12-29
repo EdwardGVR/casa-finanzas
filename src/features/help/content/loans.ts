@@ -64,6 +64,16 @@ export default {
       ],
     },
     {
+      title: "Compartir un préstamo como imagen",
+      text: "El botón ⤴ de la tarjeta, junto al estado, arma un PNG con el detalle del préstamo para enviarlo por WhatsApp o guardarlo.",
+      tips: [
+        "La imagen lleva el pendiente, lo prestado y lo recuperado, las fechas, tus notas y, si hay compras vinculadas, cada ítem con sus abonos.",
+        "En el teléfono abre el menú de compartir del sistema. En la computadora se descarga el archivo.",
+        "Se dibuja siempre igual, con el fondo claro de Quipu: no depende del tema que tengas puesto ni del tamaño de tu pantalla.",
+        "Piensa en quién la recibe: si el préstamo tiene notas privadas, saldrán en la imagen.",
+      ],
+    },
+    {
       title: "Historial por préstamo y por persona",
       text: "Toca **Ver abonos** para consultar fecha, cuenta, importe, quién lo registró y el desglose por ítem, si existe. En **Por persona**, abre la ficha y despliega **Saldados e incobrables** si buscas un préstamo cerrado.",
       tips: [
